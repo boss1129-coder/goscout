@@ -10,7 +10,7 @@
     "start": "node server.mjs",
     "server": "node server.mjs",
     "build": "tsc -p tsconfig.json",
-    "test": "tsc -p tsconfig.json && node dist/contract/validateResult.test.mjs && node dist/contract/badge.test.mjs && node dist/contract/v13fixtures.test.mjs && node dist/contract/strengthCases.test.mjs && node dist/contract/nineCells.test.mjs && node dist/contract/schemaFields.test.mjs && node dist/data/dataSource.test.mjs && node dist/ui/report.test.mjs && node dist/data/extract.test.mjs && node dist/app/mount.test.mjs",
+    "test": "tsc -p tsconfig.json && node dist/contract/validateResult.test.mjs && node dist/contract/badge.test.mjs && node dist/contract/v13fixtures.test.mjs && node dist/contract/strengthCases.test.mjs && node dist/contract/nineCells.test.mjs && node dist/contract/schemaFields.test.mjs && node dist/data/dataSource.test.mjs && node dist/ui/report.test.mjs && node dist/ui/mascot.test.mjs && node dist/data/extract.test.mjs && node dist/app/mount.test.mjs",
     "check:copy": "node scripts/check-banned-words.mjs src",
     "check:contract": "python scripts/contract/validate_result.py src/fixtures/goscout_mock_result.json && python scripts/contract/validate_result.py src/fixtures/goscout_mock_states.json --states && python scripts/contract/validate_result.py src/fixtures/real/goscout_result_bottle_1204.json && python scripts/contract/validate_result.py src/fixtures/real/goscout_result_live_1204.json && python scripts/contract/validate_result.py src/fixtures/real/goscout_result_pet_1204.json",
     "check": "npm run test && npm run check:copy && npm run check:contract",
@@ -18,6 +18,8 @@
     "check:cases": "python scripts/contract/validate_result.py src/fixtures/goscout_mock_strength_cases.json || echo \"（覆盖集预期 3 ERROR：2 处空 url + 1 处 unknowns 漏填，属组长数据，待其补齐）\"",
     "preview:pages": "tsc -p tsconfig.json && node dist/ui/preview-pages.mjs",
     "preview:real": "tsc -p tsconfig.json && node dist/ui/preview-real.mjs",
+    "qa:mascot": "node scripts/qa-mascot.mjs http://127.0.0.1:8080",
+    "shoot": "node scripts/shoot-ui.mjs http://127.0.0.1:8080 preview",
     "dev": "tsc -p tsconfig.json && python -m http.server 8080 --bind 127.0.0.1"
   }
 }

@@ -374,4 +374,37 @@ padding:8px 12px;list-style:none}
 .ev__more>summary:hover{background:#dff0e8}
 .ev__more .ev__list{margin-top:10px}
 
+/* ---------- 刘看山形象（来自前端组员 C 的形象层 v2） ----------
+   角色是浅灰白配黑描边，直接压在白卡上脚下会"浮"，
+   所以用一道淡投影当地面；装饰层不进无障碍树（渲染处已 aria-hidden）。
+   动图约 1MB，静帧约 20KB；prefers-reduced-motion 下回落同角色静帧。 */
+.mascot{position:relative;flex:none;line-height:0;align-self:flex-end}
+.mascot img{display:block;width:100%;height:auto;position:relative;z-index:1}
+.mascot::after{content:"";position:absolute;left:14%;right:14%;bottom:3%;height:7px;
+border-radius:50%;background:rgba(27,31,36,.09);z-index:0}
+.mascot--sm{width:72px}
+.mascot--md{width:132px}
+.mascot--lg{width:176px}
+/* 选择器都带两个类名：要盖住上面的 .mascot img，光靠单类名权重不够 */
+.mascot .mascot__still{display:none}
+.mascot--static .mascot__still{display:block}
+@media (prefers-reduced-motion:reduce){
+.mascot .mascot__anim{display:none}
+.mascot .mascot__still{display:block}
+}
+/* 窄屏收窄形象，给正文让位 */
+@media (max-width:600px){
+.mascot--lg{width:96px}
+.mascot--md{width:88px}
+.mascot--sm{width:56px}
+}
+/* 主线容器适配：三个 buddy 容器各有限定尺寸，形象层跟随容器而非档位 */
+.home__buddy .mascot,.rs__buddy .mascot,.failed__buddy .mascot{width:100%}
+.home__buddy .mascot__anim,.home__buddy .mascot__still{width:72px;height:72px;object-fit:contain}
+.rs__buddy .mascot__anim,.rs__buddy .mascot__still{width:64px;height:64px;object-fit:contain}
+.failed__buddy .mascot__anim,.failed__buddy .mascot__still{width:72px;height:72px;object-fit:contain}
+@media (max-width:600px){
+.home__buddy .mascot__anim,.home__buddy .mascot__still{width:52px;height:52px}
+}
+
 `;

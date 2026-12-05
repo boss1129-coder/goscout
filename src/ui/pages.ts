@@ -32,6 +32,7 @@ import {
   STAGE_TITLES,
 } from '../copy/index.js';
 import { esc } from './report.js';
+import { animForStage, renderMascot } from './mascot.js';
 
 /* ------------------------------ A 首页 ------------------------------ */
 
@@ -99,7 +100,7 @@ export function renderHome(state: HomeState = { product: {}, errors: [] }): stri
             <p class="home__sub">${esc(GLOBAL.subtitle)}</p>
           </div>
           <div class="home__buddy" aria-hidden="true">
-            <img src="assets/kanshan-wave.gif" alt="" width="72" height="72" />
+            ${renderMascot('greet', { size: 'sm' })}
             <span>你的出海侦察搭档</span>
           </div>
         </div>
@@ -206,7 +207,7 @@ export function renderResearching(status: Status, detail = ''): string {
           <p class="muted">${esc(RESEARCHING.waitingHint)}</p>
         </div>
         <div class="rs__buddy" aria-hidden="true">
-          <img src="assets/kanshan-working.gif" alt="" width="64" height="64" />
+          ${renderMascot(animForStage(status.stage), { size: 'sm' })}
         </div>
       </div>
 
@@ -239,7 +240,7 @@ export function renderFailed(status: Status, code: ErrorCode | null): string {
   return `
     <main class="failed" data-error-code="${esc(key)}">
       <div class="failed__buddy" aria-hidden="true">
-        <img src="assets/kanshan-sleep.gif" alt="" width="72" height="72" />
+        ${renderMascot('sleepy', { size: 'sm' })}
       </div>
       <h1 class="failed__title">没能完成这次侦察</h1>
       <p class="failed__msg">${esc(msg)}</p>
