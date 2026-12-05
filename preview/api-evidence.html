@@ -91,6 +91,11 @@ padding:14px 16px;box-shadow:var(--shadow-xs)}
 .case-strip__bar{height:5px;background:#eef1f4;border-radius:99px;margin:10px 0 6px;overflow:hidden}
 .case-strip__bar i{display:block;height:100%;background:var(--a);border-radius:99px}
 .case-strip__score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.home__live-link{margin:12px 0 0;padding:10px 14px;background:#eef6f2;border:1px solid var(--a-line);
+border-radius:var(--r-sm);font-size:13px;color:#1a4d3c}
+.home__live-link a{font-weight:700}
+.home__live-sub{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+.home__live-sub a{font-weight:500;color:var(--muted)}
 
 /* ==================== B 研究中 ==================== */
 .rs{max-width:720px;margin:0 auto;padding:44px 24px 64px}
@@ -250,8 +255,9 @@ background:var(--card);box-shadow:var(--shadow-xs)}
 .viz__note{font-size:11px;color:var(--muted)}
 .viz__row{display:grid;grid-template-columns:72px 1fr 42px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
 .viz__label{color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.viz__track{height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
-.viz__fill{height:100%;border-radius:99px;background:var(--a);transition:width .6s cubic-bezier(.4,0,.2,1)}
+.viz__track{display:block;height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
+.viz__fill{display:block;height:100%;min-width:2px;border-radius:99px;background:var(--a);
+transition:width .6s cubic-bezier(.4,0,.2,1)}
 .viz__fill--muted{background:#94a8b8}
 .viz__num{text-align:right;font-weight:700;color:#344054;font-variant-numeric:tabular-nums}
 .viz__row--best .viz__label,.viz__row--best .viz__num{color:var(--a-deep)}
@@ -286,7 +292,7 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
 .live-head{max-width:1040px;margin:0 auto;padding:32px 20px 0}
 .live-note{background:#eef6f2;border:1px solid #cfe4da;border-radius:10px;padding:14px 16px;
 font-size:13px;color:#1a4d3c;margin:16px 0 24px}
-.live-note strong{display:block;margin-bottom:6px;font-size:14px}
+.live-note>strong:first-child{display:block;margin-bottom:6px;font-size:14px}
 .live-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:20px 0 28px}
 .live-stat__item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-align:center}
 .live-stat__num{display:block;font-size:26px;font-weight:750;color:var(--a-deep);font-variant-numeric:tabular-nums}

@@ -126,7 +126,7 @@ export function renderHome(state: HomeState = { product: {}, errors: [] }): stri
           )}
           <div class="field field--full field--notice">
             <label>${esc(HOME.fields.image.label)}</label>
-            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；${esc(HOME.fields.image.note)}</p>
+            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；上传的图片不会公开。</p>
           </div>
         </div>
 

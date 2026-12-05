@@ -265,8 +265,9 @@ background:var(--card);box-shadow:var(--shadow-xs)}
 .viz__note{font-size:11px;color:var(--muted)}
 .viz__row{display:grid;grid-template-columns:72px 1fr 42px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
 .viz__label{color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.viz__track{height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
-.viz__fill{height:100%;border-radius:99px;background:var(--a);transition:width .6s cubic-bezier(.4,0,.2,1)}
+.viz__track{display:block;height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
+.viz__fill{display:block;height:100%;min-width:2px;border-radius:99px;background:var(--a);
+transition:width .6s cubic-bezier(.4,0,.2,1)}
 .viz__fill--muted{background:#94a8b8}
 .viz__num{text-align:right;font-weight:700;color:#344054;font-variant-numeric:tabular-nums}
 .viz__row--best .viz__label,.viz__row--best .viz__num{color:var(--a-deep)}

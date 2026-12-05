@@ -25,6 +25,16 @@ export function esc(value) {
         .replace(/'/g, '&#39;');
 }
 const orNoData = (v) => v && v.trim() ? esc(v) : `<span class="muted">${esc(GLOBAL.noData)}</span>`;
+/**
+ * 把 ISO 时间（2026-12-03T20:00:00+08:00）显示成「2026-12-03 20:00」。
+ * 只做展示格式化，不改变原始值；解析失败原样输出，不编造。
+ */
+const fmtTime = (v) => {
+    if (!v || !v.trim())
+        return GLOBAL.noData;
+    const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(v);
+    return m ? `${m[1]} ${m[2]}` : v;
+};
 function list(items, className) {
     if (!items.length)
         return `<p class="muted">${esc(GLOBAL.noData)}</p>`;
@@ -321,7 +331,7 @@ function renderComparison(view) {
       ${rows}
       <div class="viz__legend">
         <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
-        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（1 条 = 25%，0 条显示灰点）</span>
       </div>
     </section>`;
 }
@@ -337,7 +347,7 @@ export function renderReport(view) {
       <header class="report__head">
         <h1>${esc(view.product.name)}</h1>
         <p class="muted">${esc(view.product.description)}</p>
-        <p class="muted">${esc(view.product.price ?? GLOBAL.noData)}　生成时间 ${esc(view.generated_at)}</p>
+        <p class="muted">${esc(view.product.price ?? GLOBAL.noData)}　生成时间 ${esc(fmtTime(view.generated_at))}</p>
       </header>
       ${renderRecommendation(view)}
       ${renderComparison(view)}

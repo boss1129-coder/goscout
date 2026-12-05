@@ -255,8 +255,9 @@ background:var(--card);box-shadow:var(--shadow-xs)}
 .viz__note{font-size:11px;color:var(--muted)}
 .viz__row{display:grid;grid-template-columns:72px 1fr 42px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
 .viz__label{color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.viz__track{height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
-.viz__fill{height:100%;border-radius:99px;background:var(--a);transition:width .6s cubic-bezier(.4,0,.2,1)}
+.viz__track{display:block;height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
+.viz__fill{display:block;height:100%;min-width:2px;border-radius:99px;background:var(--a);
+transition:width .6s cubic-bezier(.4,0,.2,1)}
 .viz__fill--muted{background:#94a8b8}
 .viz__num{text-align:right;font-weight:700;color:#344054;font-variant-numeric:tabular-nums}
 .viz__row--best .viz__label,.viz__row--best .viz__num{color:var(--a-deep)}
@@ -349,7 +350,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       </div>
           <div class="field field--full field--notice">
             <label>产品图片（选填）</label>
-            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；仅用于辅助识别品类，不会公开</p>
+            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；上传的图片不会公开。</p>
           </div>
         </div>
 
@@ -446,7 +447,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       </div>
           <div class="field field--full field--notice">
             <label>产品图片（选填）</label>
-            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；仅用于辅助识别品类，不会公开</p>
+            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；上传的图片不会公开。</p>
           </div>
         </div>
 
@@ -709,7 +710,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <header class="report__head">
         <h1>便携式咖啡器具</h1>
         <p class="muted">旅行便携、无需插电、手压萃取</p>
-        <p class="muted">199 CNY　生成时间 2026-12-03T20:00:00+08:00</p>
+        <p class="muted">199 CNY　生成时间 2026-12-03 20:00</p>
       </header>
       
     <section class="rec">
@@ -763,7 +764,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         </div>
       <div class="viz__legend">
         <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
-        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（1 条 = 25%，0 条显示灰点）</span>
       </div>
     </section>
       <section class="markets" data-count="3">

@@ -70,7 +70,7 @@ const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 .live-head{max-width:1040px;margin:0 auto;padding:32px 20px 0}
 .live-note{background:#eef6f2;border:1px solid #cfe4da;border-radius:10px;padding:14px 16px;
 font-size:13px;color:#1a4d3c;margin:16px 0 24px}
-.live-note strong{display:block;margin-bottom:6px;font-size:14px}
+.live-note>strong:first-child{display:block;margin-bottom:6px;font-size:14px}
 .live-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:20px 0 28px}
 .live-stat__item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-align:center}
 .live-stat__num{display:block;font-size:26px;font-weight:750;color:var(--a-deep);font-variant-numeric:tabular-nums}

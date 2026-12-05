@@ -91,6 +91,11 @@ padding:14px 16px;box-shadow:var(--shadow-xs)}
 .case-strip__bar{height:5px;background:#eef1f4;border-radius:99px;margin:10px 0 6px;overflow:hidden}
 .case-strip__bar i{display:block;height:100%;background:var(--a);border-radius:99px}
 .case-strip__score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.home__live-link{margin:12px 0 0;padding:10px 14px;background:#eef6f2;border:1px solid var(--a-line);
+border-radius:var(--r-sm);font-size:13px;color:#1a4d3c}
+.home__live-link a{font-weight:700}
+.home__live-sub{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+.home__live-sub a{font-weight:500;color:var(--muted)}
 
 /* ==================== B 研究中 ==================== */
 .rs{max-width:720px;margin:0 auto;padding:44px 24px 64px}
@@ -250,8 +255,9 @@ background:var(--card);box-shadow:var(--shadow-xs)}
 .viz__note{font-size:11px;color:var(--muted)}
 .viz__row{display:grid;grid-template-columns:72px 1fr 42px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
 .viz__label{color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.viz__track{height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
-.viz__fill{height:100%;border-radius:99px;background:var(--a);transition:width .6s cubic-bezier(.4,0,.2,1)}
+.viz__track{display:block;height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
+.viz__fill{display:block;height:100%;min-width:2px;border-radius:99px;background:var(--a);
+transition:width .6s cubic-bezier(.4,0,.2,1)}
 .viz__fill--muted{background:#94a8b8}
 .viz__num{text-align:right;font-weight:700;color:#344054;font-variant-numeric:tabular-nums}
 .viz__row--best .viz__label,.viz__row--best .viz__num{color:var(--a-deep)}
@@ -293,7 +299,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       <header class="report__head">
         <h1>便携式咖啡器具</h1>
         <p class="muted">旅行便携、无需插电、手压萃取</p>
-        <p class="muted">199 CNY　生成时间 2026-12-04T20:23:54.371417+08:00</p>
+        <p class="muted">199 CNY　生成时间 2026-12-04 20:23</p>
       </header>
       
     <section class="rec">
@@ -347,7 +353,7 @@ section[data-file]{padding-bottom:16px}</style></head>
         </div>
       <div class="viz__legend">
         <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
-        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（1 条 = 25%，0 条显示灰点）</span>
       </div>
     </section>
       <section class="markets" data-count="3">
@@ -860,7 +866,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       <header class="report__head">
         <h1>宠物自动循环饮水机</h1>
         <p class="muted">不锈钢/PP 材质，2L 容量，循环过滤、静音泵、部分型号支持无线充电</p>
-        <p class="muted">199 CNY　生成时间 2026-12-04T20:23:54.257106+08:00</p>
+        <p class="muted">199 CNY　生成时间 2026-12-04 20:23</p>
       </header>
       
     <section class="rec">
@@ -914,7 +920,7 @@ section[data-file]{padding-bottom:16px}</style></head>
         </div>
       <div class="viz__legend">
         <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
-        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（1 条 = 25%，0 条显示灰点）</span>
       </div>
     </section>
       <section class="markets" data-count="3">
@@ -1449,7 +1455,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       <header class="report__head">
         <h1>不锈钢真空保温杯</h1>
         <p class="muted">304/316 不锈钢双层真空，500ml，旋盖防漏，可选弹跳吸管款</p>
-        <p class="muted">89 CNY　生成时间 2026-12-04T20:23:54.100866+08:00</p>
+        <p class="muted">89 CNY　生成时间 2026-12-04 20:23</p>
       </header>
       
     <section class="rec">
@@ -1503,7 +1509,7 @@ section[data-file]{padding-bottom:16px}</style></head>
         </div>
       <div class="viz__legend">
         <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
-        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（1 条 = 25%，0 条显示灰点）</span>
       </div>
     </section>
       <section class="markets" data-count="3">
