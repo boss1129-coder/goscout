@@ -55,7 +55,7 @@ const marketBlocks = raw.markets
         <div class="cov__grid">
           <div class="cov__cell"><span class="cov__num">${m.items.length}</span><span class="cov__label">返回条数</span></div>
           <div class="cov__cell"><span class="cov__num">${m.localCount}</span><span class="cov__label">目标本地站点</span></div>
-          <div class="cov__cell${m.aggregatorCount ? ' cov__cell--zero' : ''}"><span class="cov__num">${m.aggregatorCount}</span><span class="cov__label">聚合站</span></div>
+          <div class="cov__cell${m.aggregatorCount ? ' cov__cell--zero' : ''}"><span class="cov__num">${m.aggregatorCount}</span><span class="cov__label">聚合/报告站</span></div>
         </div>
       </div>
       <ol class="ev__list">${rows}</ol>
@@ -89,8 +89,8 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
 
   <div class="live-stat">
     <div class="live-stat__item"><span class="live-stat__num">${raw.total}</span><span class="live-stat__label">真实返回条数</span></div>
-    <div class="live-stat__item"><span class="live-stat__num">${raw.aggregatorCount}</span><span class="live-stat__label">聚合站条数</span></div>
-    <div class="live-stat__item"><span class="live-stat__num">${raw.aggregatorPct}%</span><span class="live-stat__label">聚合站占比</span></div>
+    <div class="live-stat__item"><span class="live-stat__num">${raw.aggregatorCount}</span><span class="live-stat__label">聚合/报告站条数</span></div>
+    <div class="live-stat__item"><span class="live-stat__num">${raw.aggregatorPct}%</span><span class="live-stat__label">聚合/报告站占比</span></div>
     <div class="live-stat__item"><span class="live-stat__num">${raw.localCount}</span><span class="live-stat__label">目标市场本地站点</span></div>
   </div>
 

@@ -176,7 +176,15 @@ function renderEvidenceItem(e: Evidence, marketIdx: number, evIdx: number): stri
 /* ------------------------------ 三类结论 ------------------------------ */
 
 function renderFacts(m: MarketView, marketIdx: number): string {
-  if (!m.facts.length) return `<p class="muted">${esc(GLOBAL.noData)}</p>`;
+  if (!m.facts.length) {
+    // 有证据但没有 A/B 级来源时，说清"为什么不列事实"，而不是丢一个「暂无数据」
+    const ab = (m.evidence_coverage?.grade_ab ?? 0) > 0
+      || m.evidence.some((e) => e.grade === 'A' || e.grade === 'B');
+    if (!m.evidence.length) return `<p class="muted">${esc(GLOBAL.noData)}</p>`;
+    return ab
+      ? '<p class="muted">本次分析未形成可直接引用的事实条目，下方证据卡中已标注 A/B 级来源，可逐条核对原文。</p>'
+      : '<p class="muted">本次检索未获得 A/B 级一手来源，因此不列来源事实；下方证据卡为线索级内容，仅供人工核实。</p>';
+  }
   return `<ul class="facts">${m.facts
     .map((f) => {
       // 裁决三：事实必须由 A/B 级证据支撑。全为非 A/B 的条目降级为「待验证」，

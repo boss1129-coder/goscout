@@ -1,40 +1,42 @@
 /**
- * GoScout 现场检索代理（零依赖，仅 Node 标准库）
+ * GoScout 服务端（零依赖，仅 Node 标准库）
  *
- * 为什么需要这一层：
- *   知乎 API 虽然 CORS 放开，但 Access Secret 必须留在服务端。
- *   若写进前端，任何人 F12 就能拿到凭证，会刷爆额度甚至导致账号被封。
- *   所以前端只调本服务，本服务持密钥转发。
+ * 提供三件事：
+ *   1. /api/search        单个关键词的真实检索（评委现场体验用）
+ *   2. /api/analyze       完整分析管线：三市场检索 → 证据分级 → 直答模型判断 → 契约报告
+ *   3. 静态资源托管（index.html / engine / preview / assets）
  *
- * 安全设计：
- *   1. 密钥只从环境变量 ZHIHU_ACCESS_SECRET 读，不落盘、不回显
- *   2. 按 IP 限流，防止评委或爬虫刷爆 5000 次额度
- *   3. 相同查询 10 分钟内走内存缓存，不重复消耗额度
- *   4. 只代理全网搜索这一个只读接口，不开放任何写操作
+ * 安全：
+ *   - Access Secret 只从环境变量 ZHIHU_ACCESS_SECRET 读，不落盘、不回显
+ *   - 按 IP 限流；分析结果按输入哈希缓存，避免重复消耗额度
+ *   - 只调用知乎只读接口（搜索 + 直答），不涉及任何写操作
  *
  * 启动：
- *   ZHIHU_ACCESS_SECRET=xxx node server.mjs
- *   或 Windows: set ZHIHU_ACCESS_SECRET=xxx && node server.mjs
- *   默认端口 3000，可用 PORT 环境变量覆盖
+ *   ZHIHU_ACCESS_SECRET=xxx PORT=3000 node server.mjs
  */
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const SECRET = process.env.ZHIHU_ACCESS_SECRET || '';
-const ZHIHU_ENDPOINT = 'https://developer.zhihu.com/api/v1/content/global_search';
+const BASE = 'https://developer.zhihu.com';
 
-/* ------------------------------ 限流与缓存 ------------------------------ */
+/* ------------------------------ 限流 / 缓存 ------------------------------ */
 
-const RATE_LIMIT = 8;           // 每个 IP 每分钟最多 8 次真实检索
+const RATE_LIMIT = 12;
 const RATE_WINDOW_MS = 60_000;
-const CACHE_TTL_MS = 10 * 60_000;
+const SEARCH_CACHE_TTL = 10 * 60_000;
+const ANALYZE_CACHE_TTL = 30 * 60_000;
 
-const hits = new Map();   // ip -> number[]（时间戳）
-const cache = new Map();  // query -> { at, body }
+const hits = new Map();
+const searchCache = new Map();
+const analyzeCache = new Map();
+const jobs = new Map();
 
 function rateLimited(ip) {
   const now = Date.now();
@@ -48,56 +50,537 @@ function rateLimited(ip) {
   return false;
 }
 
-function cached(query) {
-  const hit = cache.get(query);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.body;
-  return null;
+/* ------------------------------ 市场定义 ------------------------------ */
+
+const MARKET_TABLE = [
+  { key: '美国', country: 'United States', zh: '美国', en: 'United States', tlds: ['.gov', '.us', '.com'] },
+  { key: '德国', country: 'Germany', zh: '德国', en: 'Germany', tlds: ['.de'] },
+  { key: '日本', country: 'Japan', zh: '日本', en: 'Japan', tlds: ['.jp'] },
+  { key: '英国', country: 'United Kingdom', zh: '英国', en: 'United Kingdom', tlds: ['.uk'] },
+  { key: '法国', country: 'France', zh: '法国', en: 'France', tlds: ['.fr'] },
+  { key: '加拿大', country: 'Canada', zh: '加拿大', en: 'Canada', tlds: ['.ca'] },
+  { key: '澳大利亚', country: 'Australia', zh: '澳大利亚', en: 'Australia', tlds: ['.au'] },
+  { key: '新加坡', country: 'Singapore', zh: '新加坡', en: 'Singapore', tlds: ['.sg'] },
+];
+
+function pickMarkets(rawList) {
+  const picked = [];
+  for (const raw of rawList || []) {
+    const hit = MARKET_TABLE.find(
+      (m) => raw.includes(m.key) || raw.toLowerCase().includes(m.en.toLowerCase()),
+    );
+    if (hit && !picked.includes(hit)) picked.push(hit);
+  }
+  for (const m of MARKET_TABLE) {
+    if (picked.length >= 3) break;
+    if (!picked.includes(m)) picked.push(m);
+  }
+  return picked.slice(0, 3);
 }
 
-/* ------------------------------ 知乎检索 ------------------------------ */
+/* ------------------------------ 证据分级 ------------------------------ */
 
-async function searchZhihu(query, count) {
-  const ts = Math.floor(Date.now() / 1000);
-  const url = new URL(ZHIHU_ENDPOINT);
-  url.searchParams.set('Query', query);
-  url.searchParams.set('Count', String(count));
+const A_HOSTS = [
+  // 官方机构与法规页面
+  'europa.eu', 'eur-lex.europa.eu', 'fda.gov', 'cpsc.gov', 'trade.gov', 'usitc.gov',
+  'customs.gov', 'meti.go.jp', 'mhlw.go.jp', 'bfr.bund.de', 'ec.europa.eu', 'iso.org',
+  // 零售商一手页面（商品页本身就是一手信息）
+  'ebay.com', 'amazon.com', 'amazon.de', 'amazon.co.jp', 'etsy.com', 'walmart.com',
+  'otto.de', 'rakuten.co.jp', 'target.com', 'bestbuy.com',
+];
+const B_HOSTS = [
+  'researchandmarkets.com', 'statista.com', 'mordorintelligence.com', 'grandviewresearch.com',
+  'nielsen.com', 'euromonitor.com', 'gartner.com', 'idc.com', 'reuters.com', 'bloomberg.com',
+  'ft.com', 'nikkei.com', 'handelsblatt.com', 'zhihu.com',
+];
+const C_HOSTS = [
+  'accio.com', 'openpr.com', 'marketresearchupdate.com', 'factmr.com',
+  'databridgemarketresearch.com', 'futuremarketinsights.com', 'imarcgroup.com',
+  'reportlinker.com', 'globenewswire.com', 'alibaba.com', 'made-in-china.com',
+  'smzdm.com', 'ebay.com', 'amazon.com', 'reddit.com', 'quora.com',
+];
 
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${SECRET}`,
-      'X-Request-Timestamp': String(ts),
-      'Content-Type': 'application/json',
-    },
+const hostMatch = (host, list) => list.some((d) => host === d || host.endsWith('.' + d));
+
+function gradeOf(host) {
+  if (hostMatch(host, A_HOSTS) || /(^|\.)gov(\.[a-z]{2})?$/.test(host)) return 'A';
+  if (hostMatch(host, B_HOSTS)) return 'B';
+  if (hostMatch(host, C_HOSTS)) return 'C';
+  return '未知';
+}
+
+const US_RETAILERS = ['ebay.com', 'amazon.com', 'walmart.com', 'target.com', 'bestbuy.com', 'etsy.com'];
+
+function scopeOf(host, market) {
+  if (market.country === 'United States') {
+    const isUs =
+      host.endsWith('.gov') ||
+      host.endsWith('.us') ||
+      hostMatch(host, US_RETAILERS);
+    return isUs ? 'local' : 'unknown';
+  }
+  if (host.endsWith(market.tlds[0])) return 'local';
+  // 他国站点的目标国分站也算本地（如 amazon.de / amazon.co.jp）
+  if (market.country === 'Germany' && host === 'amazon.de') return 'local';
+  if (market.country === 'Japan' && host.endsWith('.co.jp')) return 'local';
+  return 'unknown';
+}
+
+/* ------------------------------ 知乎接口 ------------------------------ */
+
+/**
+ * 知乎接口串行队列。
+ * 官方对短时间内的高频调用会返回 Code 30001（RATE_LIMITED），
+ * 所以所有请求统一排进单通道，保持最小间隔，并对 30001 做退避重试。
+ */
+const MIN_INTERVAL_MS = 400;
+let queueTail = Promise.resolve();
+let lastCallAt = 0;
+
+function throttle(task) {
+  const run = queueTail.then(async () => {
+    const wait = Math.max(0, MIN_INTERVAL_MS - (Date.now() - lastCallAt));
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    lastCallAt = Date.now();
+    return task();
   });
+  // 队列不因单个任务失败而中断
+  queueTail = run.catch(() => {});
+  return run;
+}
 
-  if (!res.ok) {
-    throw new Error(`ZHIHU_HTTP_${res.status}`);
+async function zhihuGet(path, params) {
+  const url = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params || {})) url.searchParams.set(k, String(v));
+
+  const once = async () => {
+    const res = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${SECRET}`,
+        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+        'Content-Type': 'application/json',
+      },
+    });
+    if (!res.ok) throw new Error(`ZHIHU_HTTP_${res.status}`);
+    return res.json();
+  };
+
+  let raw = await throttle(once);
+  for (let attempt = 1; attempt <= 2 && raw.Code === 30001; attempt += 1) {
+    await new Promise((r) => setTimeout(r, 1500 * attempt));
+    raw = await throttle(once);
   }
+  if (raw.Code !== 0) throw new Error(`ZHIHU_CODE_${raw.Code}`);
+  return raw;
+}
 
-  const raw = await res.json();
-  if (raw.Code !== 0) {
-    throw new Error(`ZHIHU_CODE_${raw.Code}`);
-  }
-
+async function searchZhihu(query, count = 6) {
+  const key = `zhihu::${query}::${count}`;
+  const hit = searchCache.get(key);
+  if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL) return hit.body;
+  const raw = await zhihuGet('/api/v1/content/zhihu_search', { Query: query, Count: count });
   const items = (raw.Data?.Items || []).map((it) => ({
-    title: (it.Title || '').trim(),
+    title: String(it.Title || '').trim(),
     url: it.Url || '',
-    site: (() => {
-      try {
-        return new URL(it.Url).hostname.replace(/^www\./, '');
-      } catch {
-        return '';
-      }
-    })(),
-    snippet: String(it.ContentText || '').replace(/\s+/g, ' ').trim().slice(0, 240),
-    authority: Number(it.AuthorityLevel || 0),
+    site: 'zhihu.com',
+    snippet: String(it.ContentText || '').replace(/\s+/g, ' ').trim().slice(0, 260),
     date: it.EditTime ? new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10) : '',
   }));
-
-  return { query, count: items.length, items };
+  const body = { query, count: items.length, items };
+  searchCache.set(key, { at: Date.now(), body });
+  return body;
 }
 
-/* ------------------------------ 静态文件 ------------------------------ */
+async function searchGlobal(query, count = 8) {
+  const key = `${query}::${count}`;
+  const hit = searchCache.get(key);
+  if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL) return hit.body;
+
+  const raw = await zhihuGet('/api/v1/content/global_search', { Query: query, Count: count });
+  const items = (raw.Data?.Items || []).map((it) => {
+    const url = it.Url || '';
+    let host = '';
+    try {
+      host = new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      host = '';
+    }
+    return {
+      title: String(it.Title || '').trim(),
+      url,
+      site: host,
+      snippet: String(it.ContentText || '').replace(/\s+/g, ' ').trim().slice(0, 260),
+      date: it.EditTime ? new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10) : '',
+    };
+  });
+  const body = { query, count: items.length, items };
+  searchCache.set(key, { at: Date.now(), body });
+  return body;
+}
+
+async function askModel(prompt, model = 'zhida-fast-1p5', timeoutMs = 90_000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${SECRET}`,
+        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        messages: [
+          { role: 'system', content: '你是严谨的出海市场分析助手，只输出合法 JSON，不输出任何解释或代码块标记。' },
+          { role: 'user', content: prompt },
+        ],
+      }),
+      signal: ctrl.signal,
+    }));
+    if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
+    const data = await res.json();
+    const text = data?.choices?.[0]?.message?.content || '';
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 从模型输出里稳取 JSON：去掉 ```json 包裹、截取首个 {...} */
+function parseJsonLoose(text) {
+  let s = String(text || '').trim();
+  s = s.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const start = s.indexOf('{');
+  const end = s.lastIndexOf('}');
+  if (start >= 0 && end > start) s = s.slice(start, end + 1);
+  return JSON.parse(s);
+}
+
+/* ------------------------------ 分析管线 ------------------------------ */
+
+const DIMS = ['demand_signal', 'product_fit', 'competition_entry', 'feasibility', 'evidence_sufficiency'];
+const FACTORS = [6, 5, 4, 3, 2];
+const SUFFICIENCY_BY_STRENGTH = { 不足: 1, 低: 2, 中: 3, 高: 5 };
+
+function clampLevel(n) {
+  const v = Math.round(Number(n));
+  if (!Number.isFinite(v)) return 3;
+  return Math.min(5, Math.max(1, v));
+}
+
+function scoreOf(breakdown) {
+  return DIMS.reduce((sum, k, i) => sum + FACTORS[i] * clampLevel(breakdown[k]), 0);
+}
+
+function strengthOf(validCount) {
+  if (validCount < 2) return '不足';
+  if (validCount === 2) return '低';
+  if (validCount <= 4) return '中';
+  return '高';
+}
+
+function buildPrompt(product, marketsWithEvidence) {
+  const evidenceBlocks = marketsWithEvidence
+    .map((m) => {
+      const rows = m.evidence
+        .map(
+          (e, i) =>
+            `  [${i}] (${e.grade}) ${e.title}｜${e.site}｜${e.snippet.slice(0, 180)}`,
+        )
+        .join('\n');
+      return `市场：${m.zh}（${m.country}）\n${rows || '  （无搜索结果）'}`;
+    })
+    .join('\n\n');
+
+  return `产品：${product.name}
+产品特点：${product.description}
+价格：${product.price || '未提供'}
+
+下面是三个市场的真实公开检索结果，括号内是来源等级（A 官方/法规，B 可信研究或媒体，C 聚合站/电商/论坛，未知 无法判断）。
+
+${evidenceBlocks}
+
+请只依据上面的证据做判断，严格输出如下 JSON（不要输出多余文字）：
+
+{
+  "markets": [
+    {
+      "country": "与上面完全一致的英文国名",
+      "country_zh": "中文国名",
+      "score_breakdown": {"demand_signal": 1-5, "product_fit": 1-5, "competition_entry": 1-5, "feasibility": 1-5, "evidence_sufficiency": 1-5},
+      "product_fit": "一句话说明该产品与这个市场的适配度",
+      "competition": "一句话说明竞争格局，只依据证据",
+      "entry_risks": ["2-4 条进入风险，只依据证据或常识边界"],
+      "facts": [{"text": "可由 A 或 B 级证据直接支撑的结论", "evidence_index": 0}],
+      "inferences": ["基于事实的推断，不是来源直述"],
+      "unknowns": ["本次检索未能确认、需要人工核实的点"]
+    }
+  ],
+  "recommendation": {"country": "三选一的英文国名", "reason": "为什么选它，不超过 60 字", "confidence": "高|中|低"},
+  "action_plan": [{"day": 1, "task": "具体动作", "output": "产出物", "cost_hint": "成本或工时"}],
+  "localized_copy": {"language": "目标市场语言", "title": "该市场语言的标题", "selling_points": ["卖点1", "卖点2"]}
+}
+
+硬性要求：
+1. facts 的 evidence_index 只能指向等级为 A 或 B 的证据；没有 A/B 证据时 facts 给空数组，把结论写进 unknowns。
+2. 严禁写出市场规模、市占率、年增长率、月销量、预计销售额、成功率等任何没有直接来源的数字。
+3. action_plan 必须正好 7 条，day 从 1 到 7。
+4. 不要出现「已通过 FDA 认证」「已获 CE 认证」这类结论。`;
+}
+
+async function runAnalysis(jobId, product) {
+  const job = jobs.get(jobId);
+  const setStage = (stage, step, detail = '') => {
+    job.stage = stage;
+    job.step = step;
+    job.detail = detail;
+  };
+
+  try {
+    setStage('product_parsed', 1);
+    const markets = pickMarkets(product.considered_markets);
+    setStage('markets_selected', 2, markets.map((m) => m.zh).join('、'));
+
+    const withEvidence = [];
+    for (let i = 0; i < markets.length; i += 1) {
+      const m = markets[i];
+      setStage('searching', 3, `${m.zh}：价格、需求、法规与社区经验`);
+      const q1 = `${product.name} ${m.en} price buy`;
+      const q2 = `${product.name} ${m.en} market demand`;
+      const q3 = `${product.name} ${m.en} regulation safety standard`;
+      const q4 = `${product.name} 出海 ${m.zh} 经验`;
+      const q5 = `${product.name} amazon ebay ${m.en} product page`;
+      const results = await Promise.all([
+        searchGlobal(q1, 6),
+        searchGlobal(q2, 6),
+        searchGlobal(q3, 6),
+        searchGlobal(q5, 6),
+        searchZhihu(q4, 5).catch(() => ({ items: [] })),
+      ]);
+      const seen = new Set();
+      const evidence = [];
+      for (const it of results.flatMap((r) => r.items || [])) {
+        if (!it.url || seen.has(it.url)) continue;
+        seen.add(it.url);
+        evidence.push({
+          title: it.title,
+          url: it.url,
+          site: it.site,
+          snippet: it.snippet,
+          date: it.date || '',
+          indexed_at: new Date().toISOString().slice(0, 10),
+          grade: gradeOf(it.site),
+          supports: '',
+          market_scope: scopeOf(it.site, m),
+          source_origin: 'search',
+        });
+      }
+      withEvidence.push({ ...m, evidence: evidence.slice(0, 10) });
+    }
+
+    setStage('evidence_ready', 4, `${withEvidence.reduce((n, m) => n + m.evidence.length, 0)} 条来源`);
+    const parsed = parseJsonLoose(await askModel(buildPrompt(product, withEvidence)));
+    setStage('compared', 5);
+
+    const modelMarkets = Array.isArray(parsed.markets) ? parsed.markets : [];
+    const builtMarkets = withEvidence.map((m, mi) => {
+      const mm =
+        modelMarkets.find((x) => x && (x.country === m.country || x.country_zh === m.zh)) ||
+        modelMarkets[mi] ||
+        {};
+
+      const valid = m.evidence.filter((e) => e.url && e.title && ['A', 'B', 'C'].includes(e.grade));
+      const strength = strengthOf(valid.length);
+
+      const breakdown = {};
+      for (const k of DIMS) breakdown[k] = clampLevel(mm.score_breakdown?.[k] ?? 3);
+      // 证据充分度由实际证据量决定，不允许模型自己抬高
+      breakdown.evidence_sufficiency = SUFFICIENCY_BY_STRENGTH[strength];
+
+      const facts = (Array.isArray(mm.facts) ? mm.facts : [])
+        .map((f) => ({
+          text: String(f?.text || '').trim(),
+          evidenceIndex: Array.isArray(f?.evidence_index)
+            ? f.evidence_index.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < m.evidence.length)
+            : [],
+        }))
+        .filter((f) => f.text)
+        .filter((f) => f.evidenceIndex.some((i) => ['A', 'B'].includes(m.evidence[i]?.grade)));
+
+      const coverage = {
+        evidence_total: m.evidence.length,
+        valid_sources: valid.length,
+        grade_a: m.evidence.filter((e) => e.grade === 'A').length,
+        grade_ab: m.evidence.filter((e) => e.grade === 'A' || e.grade === 'B').length,
+        local_sources: m.evidence.filter((e) => e.market_scope === 'local').length,
+        foreign_sources: m.evidence.filter((e) => e.market_scope === 'foreign').length,
+        unknown_scope: m.evidence.filter((e) => e.market_scope === 'unknown').length,
+        has_facts: facts.length > 0,
+        coverage_note: '',
+      };
+
+      return {
+        country: m.country,
+        country_zh: m.zh,
+        score: scoreOf(breakdown),
+        score_label: '',
+        score_breakdown: breakdown,
+        demand_signals: [],
+        competition: String(mm.competition || '').trim(),
+        product_fit: String(mm.product_fit || '').trim(),
+        entry_risks: (Array.isArray(mm.entry_risks) ? mm.entry_risks : []).map((t) => String(t)).filter(Boolean).slice(0, 4),
+        evidence_strength: strength,
+        insufficient_evidence: valid.length < 2,
+        evidence: m.evidence,
+        facts,
+        inferences: (Array.isArray(mm.inferences) ? mm.inferences : []).map((t) => String(t)).filter(Boolean).slice(0, 5),
+        unknowns: (Array.isArray(mm.unknowns) ? mm.unknowns : []).map((t) => String(t)).filter(Boolean).slice(0, 6),
+        evidence_coverage: coverage,
+      };
+    });
+
+    builtMarkets.sort((a, b) => b.score - a.score);
+
+    const recRaw = parsed.recommendation || {};
+    const top = builtMarkets[0];
+    // 分数是代码算的，推荐必须落在最高分市场；模型理由若指向别处则丢弃，避免自相矛盾
+    const recCountry = top.country;
+    const modelAgrees = String(recRaw.country || '') === recCountry;
+    const rec = {
+      country: recCountry,
+      reason:
+        (modelAgrees && top.facts.length > 0 ? String(recRaw.reason || '').trim() : '') ||
+        `${top.country_zh}在当前证据下匹配分最高` +
+          (top.facts.length ? '，且有可点开的来源支撑' : '，但公开资料有限，建议先小批量验证') + '。',
+      confidence: ['高', '中', '低'].includes(recRaw.confidence) ? recRaw.confidence : '中',
+      not_recommended: builtMarkets
+        .filter((m) => m.country !== recCountry)
+        .map((m) => ({
+          country: m.country,
+          reason: m.insufficient_evidence
+            ? '本次公开资料不足，无法判断价位与竞争，建议作为后续站点'
+            : '综合匹配分低于首选市场，建议先完成首站验证再评估',
+        })),
+    };
+
+    const planRaw = Array.isArray(parsed.action_plan) ? parsed.action_plan : [];
+    const action_plan = planRaw
+      .map((s, i) => ({
+        day: Number.isInteger(Number(s?.day)) ? Number(s.day) : i + 1,
+        task: String(s?.task || '').trim(),
+        output: String(s?.output || '').trim(),
+        cost_hint: s?.cost_hint ? String(s.cost_hint).trim() : '',
+      }))
+      .filter((s) => s.task)
+      .slice(0, 7);
+    while (action_plan.length < 7 && action_plan.length > 0) {
+      action_plan.push({
+        day: action_plan.length + 1,
+        task: '复盘前几天的验证结果，决定是否继续投入',
+        output: '一页复盘结论',
+        cost_hint: '0 元，约 1 小时',
+      });
+    }
+
+    const copy = parsed.localized_copy || {};
+    const localized_copy = copy.title
+      ? {
+          language: String(copy.language || '').trim(),
+          title: String(copy.title).trim(),
+          selling_points: (Array.isArray(copy.selling_points) ? copy.selling_points : [])
+            .map((s) => String(s))
+            .filter(Boolean)
+            .slice(0, 4),
+        }
+      : undefined;
+
+    const result = {
+      data_mode: 'real',
+      data_source: 'live_official_search',
+      generated_at: new Date().toISOString(),
+      job_id: jobId,
+      status: { stage: 'done', step: 6, total_steps: 6, detail: '', ok: true, error_code: null, message: '', retryable: false },
+      product: {
+        name: product.name,
+        description: product.description,
+        price: product.price || '',
+        considered_markets: product.considered_markets || [],
+      },
+      markets: builtMarkets,
+      recommendation: rec,
+      action_plan,
+      localized_copy,
+      disclaimer:
+        'GoScout 提供基于公开资料的初步市场筛选参考，不构成法律、税务、合规或投资建议。所有数字与结论请以引用来源和目标市场官方信息为准。',
+    };
+
+    job.result = result;
+    job.done = true;
+    setStage('done', 6);
+  } catch (err) {
+    job.error = String(err?.message || err);
+    job.done = true;
+    console.error('[analyze] failed:', job.error, err?.stack || '');
+  }
+}
+
+function progressPayload(product, job) {
+  return {
+    data_mode: 'real',
+    data_source: 'live_official_search',
+    generated_at: new Date().toISOString(),
+    job_id: job.id,
+    status: {
+      stage: job.stage || 'product_parsed',
+      step: job.step || 1,
+      total_steps: 6,
+      detail: job.detail || '',
+      ok: true,
+      error_code: null,
+      message: '',
+      retryable: false,
+    },
+    product: { name: product.name, description: product.description },
+    markets: [],
+    recommendation: { country: '', reason: '', confidence: '低' },
+    action_plan: [],
+  };
+}
+
+function failurePayload(product, job) {
+  const timeout = /abort|timeout/i.test(job.error || '');
+  const limited = /30001/.test(job.error || '');
+  const code = timeout ? 'MODEL_TIMEOUT' : limited ? 'RATE_LIMITED' : 'SEARCH_UNAVAILABLE';
+  return {
+    data_mode: 'real',
+    data_source: 'live_official_search',
+    generated_at: new Date().toISOString(),
+    job_id: job.id,
+    status: {
+      stage: 'failed',
+      step: job.step || 3,
+      total_steps: 6,
+      detail: '',
+      ok: false,
+      error_code: code,
+      message:
+        code === 'MODEL_TIMEOUT'
+          ? '分析超时，已中断。可以重试一次。'
+          : code === 'RATE_LIMITED'
+            ? '请求过于频繁，稍等几秒后会恢复。可以重试。'
+            : '当前无法完成实时证据检索。可以重试，或查看示例报告了解完整流程。',
+      retryable: true,
+    },
+    product: { name: product.name, description: product.description },
+    markets: [],
+    recommendation: { country: '', reason: '', confidence: '低' },
+    action_plan: [],
+  };
+}
+
+/* ------------------------------ 静态资源 ------------------------------ */
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -106,7 +589,10 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.gif': 'image/gif',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
+  '.pdf': 'application/pdf',
+  '.md': 'text/markdown; charset=utf-8',
 };
 
 async function serveStatic(pathname, res) {
@@ -128,68 +614,145 @@ async function serveStatic(pathname, res) {
   }
 }
 
+function readBody(req, limit = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error('BODY_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+const json = (res, code, obj, extra = {}) => {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra });
+  res.end(JSON.stringify(obj));
+};
+
 /* ------------------------------ 路由 ------------------------------ */
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const pathname = decodeURIComponent(url.pathname);
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
+
+  if (pathname.startsWith('/api/')) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204).end();
+      return;
+    }
+  }
 
   if (pathname === '/api/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end(
-      JSON.stringify({ ok: true, secretConfigured: Boolean(SECRET) }),
-    );
+    json(res, 200, { ok: true, secretConfigured: Boolean(SECRET), analyze: true });
     return;
   }
 
   if (pathname === '/api/search') {
-    if (req.method !== 'GET') {
-      res.writeHead(405).end('method not allowed');
-      return;
-    }
-    if (!SECRET) {
-      res.writeHead(503, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({ ok: false, error: 'SECRET_NOT_CONFIGURED' }),
-      );
-      return;
-    }
-
+    if (req.method !== 'GET') return res.writeHead(405).end('method not allowed');
+    if (!SECRET) return json(res, 503, { ok: false, error: 'SECRET_NOT_CONFIGURED' });
     const q = (url.searchParams.get('q') || '').trim();
     const count = Math.min(20, Math.max(1, Number(url.searchParams.get('count') || 10)));
-    if (!q) {
-      res.writeHead(400, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({ ok: false, error: 'EMPTY_QUERY' }),
-      );
-      return;
-    }
-
-    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
-    if (rateLimited(ip)) {
-      res.writeHead(429, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({ ok: false, error: 'RATE_LIMITED', message: '请求过于频繁，请稍后再试。' }),
-      );
-      return;
-    }
-
-    const key = `${q}::${count}`;
-    const hit = cached(key);
-    if (hit) {
-      res.writeHead(200, { 'Content-Type': 'application/json', 'X-Cache': 'HIT' }).end(
-        JSON.stringify(hit),
-      );
-      return;
-    }
-
+    if (!q) return json(res, 400, { ok: false, error: 'EMPTY_QUERY' });
+    if (rateLimited(ip)) return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '请求过于频繁，请稍后再试。' });
     try {
-      const body = await searchZhihu(q, count);
-      cache.set(key, { at: Date.now(), body });
-      res.writeHead(200, { 'Content-Type': 'application/json', 'X-Cache': 'MISS' }).end(
-        JSON.stringify(body),
-      );
+      const body = await searchGlobal(q, count);
+      json(res, 200, body);
     } catch (err) {
-      res.writeHead(502, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({ ok: false, error: String(err.message || err) }),
-      );
+      json(res, 502, { ok: false, error: String(err.message || err) });
     }
+    return;
+  }
+
+  if (pathname === '/api/analyze' && req.method === 'POST') {
+    if (!SECRET) return json(res, 503, { ok: false, error: 'SECRET_NOT_CONFIGURED' });
+    if (rateLimited(ip)) return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '请求过于频繁，请稍后再试。' });
+
+    let payload;
+    try {
+      payload = JSON.parse(await readBody(req));
+    } catch {
+      return json(res, 400, { ok: false, error: 'BAD_BODY' });
+    }
+    const name = String(payload?.name || '').trim();
+    const description = String(payload?.description || '').trim();
+    if (!name || !description) return json(res, 400, { ok: false, error: 'MISSING_PRODUCT' });
+
+    const product = {
+      name: name.slice(0, 200),
+      description: description.slice(0, 200),
+      price: String(payload?.price || '').trim().slice(0, 60),
+      considered_markets: Array.isArray(payload?.considered_markets)
+        ? payload.considered_markets.map((s) => String(s)).slice(0, 3)
+        : [],
+    };
+
+    const key = createHash('sha256').update(JSON.stringify(product)).digest('hex');
+    const cached = analyzeCache.get(key);
+    if (cached && Date.now() - cached.at < ANALYZE_CACHE_TTL) {
+      return json(res, 200, { job_id: cached.jobId, cached: true });
+    }
+
+    const jobId = `job-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const job = { id: jobId, stage: 'product_parsed', step: 1, detail: '', done: false, result: null, error: null, product, createdAt: Date.now() };
+    jobs.set(jobId, job);
+    analyzeCache.set(key, { at: Date.now(), jobId });
+
+    void runAnalysis(jobId, product);
+
+    json(res, 200, { job_id: jobId });
+    return;
+  }
+
+  if (pathname.startsWith('/api/analyze/')) {
+    const id = pathname.slice('/api/analyze/'.length);
+    const job = jobs.get(id);
+    if (!job) {
+      return json(res, 404, {
+        data_mode: 'real',
+        data_source: 'live_official_search',
+        generated_at: new Date().toISOString(),
+        job_id: id,
+        status: { stage: 'failed', step: 1, total_steps: 6, detail: '', ok: false, error_code: 'JOB_NOT_FOUND', message: '这次分析的任务已失效，可能是服务重启或页面停留过久。重新开始即可。', retryable: false },
+        product: { name: '', description: '' },
+        markets: [],
+        recommendation: { country: '', reason: '', confidence: '低' },
+        action_plan: [],
+      });
+    }
+    if (!job.done) return json(res, 200, progressPayload(job.product, job));
+    if (job.error) return json(res, 200, failurePayload(job.product, job), { 'X-Error': encodeURIComponent(job.error.slice(0, 200)) });
+
+    // 结果做一次契约自检：不通过时仍返回，但把诊断放到响应头，便于排查
+    let diagnostics = '';
+    try {
+      const validatorPath = ['engine/contract/validateResult.js', 'dist/contract/validateResult.js'].find((p) => existsSync(join(ROOT, p)));
+      if (validatorPath) {
+        const mod = await import(new URL(validatorPath, import.meta.url).href);
+        const out = mod.validateResult(job.result);
+        diagnostics = out.kind;
+        if (out.kind !== 'report') {
+          json(res, 200, job.result, { 'X-Contract': out.kind });
+          return;
+        }
+        json(res, 200, job.result, { 'X-Contract': 'report' });
+        return;
+      }
+    } catch {
+      /* 校验器不可用时不阻塞返回 */
+    }
+    json(res, 200, job.result, { 'X-Contract': diagnostics || 'unchecked' });
     return;
   }
 
@@ -201,7 +764,18 @@ const server = http.createServer(async (req, res) => {
   await serveStatic(pathname, res);
 });
 
-server.listen(PORT, () => {
-  console.log(`GoScout live server on http://127.0.0.1:${PORT}`);
-  console.log(`secret configured: ${SECRET ? 'yes' : 'NO — /api/search will return 503'}`);
+// 定期清理过期任务，避免内存增长
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, job] of jobs) {
+    if (now - job.createdAt > 40 * 60_000) jobs.delete(id);
+  }
+  for (const [k, v] of analyzeCache) {
+    if (now - v.at > ANALYZE_CACHE_TTL) analyzeCache.delete(k);
+  }
+}, 5 * 60_000).unref?.();
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`GoScout server on http://127.0.0.1:${PORT}`);
+  console.log(`secret configured: ${SECRET ? 'yes' : 'NO — /api will return 503'}`);
 });

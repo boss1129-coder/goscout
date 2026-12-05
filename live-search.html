@@ -90,6 +90,12 @@
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
+const AGG_DOMAINS = ['accio.com','researchandmarkets.com','openpr.com',
+  'marketresearchupdate.com','factmr.com','databridgemarketresearch.com',
+  'mordorintelligence.com','grandviewresearch.com','futuremarketinsights.com',
+  'imarcgroup.com','reportlinker.com','globenewswire.com'];
+const isAgg = (site) => AGG_DOMAINS.some((d) => site === d || site.endsWith('.' + d));
+
 async function run(query) {
   const status = $('status');
   const go = $('go');
@@ -100,7 +106,13 @@ async function run(query) {
   $('list').innerHTML = '';
 
   try {
-    const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&count=10`);
+    // 网关要求带上 sharecode；从当前页面地址继承，避免跨域/鉴权失败
+    const params = new URLSearchParams(location.search);
+    const api = new URL('/api/search', location.origin);
+    api.searchParams.set('q', query);
+    api.searchParams.set('count', '10');
+    if (params.get('sharecode')) api.searchParams.set('sharecode', params.get('sharecode'));
+    const res = await fetch(api);
     const body = await res.json();
     if (!res.ok || body.ok === false) {
       throw new Error(body.message || body.error || `HTTP ${res.status}`);
@@ -110,12 +122,12 @@ async function run(query) {
       return;
     }
 
-    const agg = body.items.filter((i) => /accio\./i.test(i.site)).length;
+    const agg = body.items.filter((i) => isAgg(i.site)).length;
     const localHint = body.items.filter((i) => /\.(de|jp|co\.jp|us)$/i.test(i.site)).length;
     $('summary').innerHTML = `
       <div class="stat"><b>${body.items.length}</b><span>真实返回条数</span></div>
-      <div class="stat"><b>${agg}</b><span>聚合站条数</span></div>
-      <div class="stat"><b>${Math.round((agg / body.items.length) * 100)}%</b><span>聚合站占比</span></div>
+      <div class="stat"><b>${agg}</b><span>聚合/报告站条数</span></div>
+      <div class="stat"><b>${Math.round((agg / body.items.length) * 100)}%</b><span>聚合/报告站占比</span></div>
       <div class="stat"><b>${localHint}</b><span>疑似本地站点</span></div>`;
 
     $('list').innerHTML = body.items.map((it) => `

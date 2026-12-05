@@ -17,15 +17,16 @@ import { mount } from './mount.js';
 import mockResult from '../fixtures/goscout_mock_result.json' with { type: 'json' };
 import mockStates from '../fixtures/goscout_mock_states.json' with { type: 'json' };
 
-function pickSource(): { source: DataSource; label: string } {
+function pickSource(backendReady: boolean): { source: DataSource; label: string } {
   const q = new URLSearchParams(location.search);
   const want = q.get('source');
   const fixtures = { result: mockResult as unknown, states: mockStates as Record<string, unknown> };
 
-  if (want === 'real') {
+  // 显式指定 real，或后端探测可用时，都走真实分析
+  if (want === 'real' || (want !== 'mock' && backendReady)) {
     const baseUrl = q.get('api') || '/api';
     return {
-      source: createRealSource({ baseUrl, sampleFixture: mockResult as unknown }),
+      source: createRealSource({ baseUrl, sampleFixture: mockResult as unknown, interval: 1500 }),
       label: `real @ ${baseUrl}`,
     };
   }
@@ -43,11 +44,31 @@ function pickSource(): { source: DataSource; label: string } {
   };
 }
 
-export function boot(): void {
+/**
+ * 探测本机是否有可用的分析后端。
+ * 有后端时默认走真实分析（评委输入任意产品都会真的检索并生成报告）；
+ * 静态托管时探不到，自动回退到内置示例，页面不会白屏。
+ */
+async function probeBackend(): Promise<boolean> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch('/api/health', { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const body = (await res.json()) as { ok?: boolean; secretConfigured?: boolean };
+    return body.ok === true && body.secretConfigured === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function boot(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) throw new Error('缺少 #app 容器');
 
-  const { source, label } = pickSource();
+  const backendReady = await probeBackend();
+  const { source, label } = pickSource(backendReady);
   const store = createStore(source);
   mount(createBrowserHost(root), store);
 
@@ -57,8 +78,8 @@ export function boot(): void {
 
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', () => void boot());
   } else {
-    boot();
+    void boot();
   }
 }
