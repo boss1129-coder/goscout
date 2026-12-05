@@ -16,3 +16,6 @@ Thumbs.db
 # 调试产物（截图、切图）
 slices/
 *.png
+
+# 文档目录里的封面需要入库
+!docs/*.png
