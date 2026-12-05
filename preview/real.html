@@ -1,0 +1,2035 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoScout 真实结果渲染</title><style>
+/* ==================== 设计变量 ==================== */
+:root{
+  --ink:#141a20;--muted:#667085;--faint:#98a2b3;--line:#e4e8ec;--bg:#f7f8f7;--card:#fff;
+  --a:#0f6b4f;--a-deep:#0a4d39;--a-soft:#e8f3ee;--a-line:#cfe4da;
+  --snap:#8a5a00;--snap-soft:#fdf3e0;--mock:#7a3d9c;--mock-soft:#f3ebfa;
+  --warn:#8a3b12;--warn-soft:#fdf0e8;
+  --shadow-xs:0 1px 2px rgba(16,24,40,.05);
+  --shadow-sm:0 2px 6px rgba(16,24,40,.06);
+  --shadow-md:0 8px 24px rgba(16,24,40,.08);
+  --r-sm:8px;--r:12px;--r-lg:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+-webkit-font-smoothing:antialiased}
+h1{font-size:24px;margin:18px 0 6px;letter-spacing:-.01em}
+h2{font-size:18px;margin:0 0 8px;letter-spacing:-.01em}
+h3{font-size:17px;margin:0}
+h4{font-size:14px;margin:0 0 6px;letter-spacing:.02em}
+a{color:#0b4f8a}
+.muted{color:var(--muted)}
+.label{font-weight:600}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+
+/* ==================== 通用按钮 ==================== */
+button{font:inherit;cursor:pointer;border-radius:var(--r-sm);transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+
+/* ==================== A 首页 ==================== */
+.home{max-width:880px;margin:0 auto;padding:0 24px 64px}
+.home__head{padding:44px 0 26px}
+.home__head-row{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.home__head-text{flex:1;min-width:0}
+.home__buddy{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;
+padding:8px 12px;background:var(--a-soft);border:1px solid var(--a-line);border-radius:var(--r);
+color:var(--a-deep);font-size:11px;font-weight:600}
+.home__buddy img{display:block;width:72px;height:72px;object-fit:contain;image-rendering:auto}
+.home__brand{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;
+letter-spacing:.08em;color:var(--a);text-transform:uppercase;margin-bottom:14px}
+.home__brand::before{content:"";width:20px;height:2px;background:var(--a);border-radius:2px}
+.home__head h1{font-size:36px;line-height:1.2;margin:0 0 12px;font-weight:750;letter-spacing:-.025em}
+.home__lead{font-size:16px;color:#374151;margin:0 0 8px;max-width:660px}
+.home__sub{font-size:13px;color:var(--muted);margin:0;max-width:660px}
+.home__form{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);
+padding:28px 30px 24px;box-shadow:var(--shadow-md)}
+.home__grid{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.home__grid .field--full{grid-column:1/-1}
+.field{margin:0 0 18px}
+.field label{display:block;font-size:13px;font-weight:600;margin:0 0 6px;color:#344054}
+.field input,.field textarea{width:100%;font:inherit;font-size:14px;padding:10px 12px;
+border:1px solid #d0d5dd;border-radius:var(--r-sm);background:#fff;color:var(--ink);
+transition:border-color .16s,box-shadow .16s}
+.field input::placeholder,.field textarea::placeholder{color:#a8b0bb}
+.field input:hover,.field textarea:hover{border-color:#98a2b3}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--a);
+box-shadow:0 0 0 3px var(--a-soft)}
+.field textarea{resize:vertical;min-height:84px;line-height:1.6}
+.field--err input,.field--err textarea{border-color:#c0563f;background:#fdf6f4}
+.field__note{font-size:12px;color:var(--muted);margin:5px 0 0}
+.field--notice{background:#f8faf9;border:1px dashed var(--line);border-radius:var(--r-sm);padding:10px 12px;margin-top:-4px}
+.field--notice label{color:var(--muted)}
+.field--notice .field__note{margin:0}
+.field__err{font-size:12px;color:var(--warn);margin:5px 0 0;font-weight:600}
+.field__count{float:right;font-size:11px;color:var(--faint);font-weight:400;font-variant-numeric:tabular-nums}
+.home__actions{display:flex;gap:10px;margin:6px 0 14px;align-items:center}
+.home__actions button,.failed__actions button,.plan__actions button{
+font:inherit;font-size:14px;font-weight:600;padding:11px 22px;border-radius:var(--r-sm);
+border:1px solid var(--a);background:var(--a);color:#fff;
+box-shadow:var(--shadow-xs)}
+.home__actions button:hover,.failed__actions button:not(.btn--ghost):hover,.plan__actions button:hover{
+background:var(--a-deep);border-color:var(--a-deep)}
+.btn--ghost{background:#fff !important;color:var(--a) !important}
+.btn--ghost:hover{background:var(--a-soft) !important}
+.home__actions .hint{margin:0 0 0 4px}
+.home__trust{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;padding-top:18px;
+border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.home__trust span{display:inline-flex;align-items:center;gap:6px}
+.home__trust span::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--a);flex:none}
+.home__cases{margin:34px 0 0}
+.home__cases h3{font-size:14px;color:var(--muted);font-weight:600;margin:0 0 12px}
+.case-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.case-strip__item{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+padding:14px 16px;box-shadow:var(--shadow-xs)}
+.case-strip__name{font-size:14px;font-weight:700;margin:0 0 6px}
+.case-strip__meta{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+.case-strip__bar{height:5px;background:#eef1f4;border-radius:99px;margin:10px 0 6px;overflow:hidden}
+.case-strip__bar i{display:block;height:100%;background:var(--a);border-radius:99px}
+.case-strip__score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* ==================== B 研究中 ==================== */
+.rs{max-width:720px;margin:0 auto;padding:44px 24px 64px}
+.rs__head-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.rs__buddy{flex:none;width:64px;height:64px;background:var(--a-soft);border-radius:var(--r);
+display:flex;align-items:center;justify-content:center}
+.rs__buddy img{display:block;width:64px;height:64px;object-fit:contain}
+.rs__title{font-size:28px;margin:0 0 8px;letter-spacing:-.02em}
+.rs__bar{height:10px;background:#e9edf1;border-radius:99px;overflow:hidden;margin:24px 0 8px;
+box-shadow:inset 0 1px 2px rgba(16,24,40,.06)}
+.rs__fill{height:100%;background:linear-gradient(90deg,var(--a),#1c8b66);
+border-radius:99px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.rs__meta{font-size:12px;margin:0 0 22px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rs__stages{list-style:none;padding:0;margin:0;display:grid;gap:2px}
+.stage{display:flex;gap:12px;align-items:center;font-size:14px;color:#98a2b3;
+padding:8px 12px;border-radius:var(--r-sm);transition:background .2s}
+.stage__dot{width:10px;height:10px;border-radius:50%;background:#d5dae0;flex:none;
+box-shadow:0 0 0 0 transparent;transition:all .25s}
+.stage__title{flex:1}
+.stage--done{color:#475467}
+.stage--done .stage__dot{background:#9fb8ac}
+.stage--active{color:var(--a-deep);font-weight:700;background:var(--a-soft)}
+.stage--active .stage__dot{background:var(--a);box-shadow:0 0 0 4px rgba(15,107,79,.15)}
+.rs__query{margin:18px 0 0;font-size:12px;color:var(--muted);background:#f0f3f5;
+border-radius:var(--r-sm);padding:9px 12px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.rs__query::before{content:"检索中 · ";color:var(--a);font-weight:700;font-family:inherit}
+
+/* ==================== 失败态 ==================== */
+.failed{max-width:640px;margin:0 auto;padding:64px 24px;text-align:center}
+.failed__buddy{width:76px;height:76px;border-radius:50%;background:var(--warn-soft);
+display:flex;align-items:center;justify-content:center;margin:0 auto 18px;border:1px solid #f0d8c8}
+.failed__buddy img{display:block;width:72px;height:72px;object-fit:contain}
+.failed__title{font-size:24px;margin:0 0 10px;letter-spacing:-.02em}
+.failed__msg{font-size:15px;color:#374151;margin:0 auto 8px;max-width:520px;line-height:1.7}
+.failed__code{font-size:11px;color:var(--faint);font-family:ui-monospace,Consolas,monospace;
+margin:0 0 24px;letter-spacing:.04em}
+.failed__actions{margin:24px 0 0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* ==================== D 行动计划页 ==================== */
+.planpage{max-width:760px;margin:0 auto;padding:32px 24px 64px}
+.planpage header{margin-bottom:24px}
+.planpage h1{font-size:28px;margin:0 0 6px}
+.planpage .steps{margin-top:14px}
+.step__task{font-weight:600}
+
+/* ==================== 报告页 ==================== */
+.report{max-width:1040px;margin:0 auto;padding:0 20px 64px}
+.badge{position:sticky;top:0;z-index:20;display:flex;gap:10px;align-items:baseline;
+padding:10px 14px;margin:0 -20px 20px;font-size:13px;border-bottom:1px solid var(--line);background:#fff}
+.badge--snapshot{background:var(--snap-soft);color:var(--snap);border-bottom-color:#e8d5b0}
+.badge--mock{background:var(--mock-soft);color:var(--mock);border-bottom-color:#ddc9ee}
+.badge__tag{font-weight:700;flex:none}
+.badge__note{color:inherit;opacity:.85}
+.report__head{padding:24px 0 8px}
+.report__head h1{font-size:30px;margin:0 0 6px;letter-spacing:-.025em}
+.report__head p{margin:2px 0}
+.rec{background:linear-gradient(135deg,#e8f3ee,#f3f9f6);border:1px solid var(--a-line);
+border-radius:var(--r);padding:18px 20px;margin:20px 0;box-shadow:var(--shadow-xs)}
+.rec__head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rec__buddy{flex:none;width:48px;height:48px;opacity:.95;
+background:url('assets/kanshan-idle.gif') center/contain no-repeat}
+.rec__country{font-size:24px;font-weight:750;color:var(--a-deep);margin:0 0 6px}
+.rec__reason{margin:8px 0 0;font-size:14px;color:#374151}
+.rec__meta{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}
+.chip{display:inline-block;background:#eef1f4;border-radius:999px;padding:3px 11px;font-size:12px;color:#475467}
+.market{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+padding:20px 22px;margin:0 0 18px;box-shadow:var(--shadow-xs)}
+.market__head{display:flex;align-items:center;gap:10px;margin-bottom:14px;
+padding-bottom:12px;border-bottom:1px solid var(--line)}
+.market__head h3{font-size:19px;font-weight:700}
+.alert{border-radius:var(--r-sm);padding:10px 12px;font-size:13px;margin:0 0 12px;
+background:var(--warn-soft);color:var(--warn);border:1px solid #f0d8c8}
+.score{border:1px solid var(--line);border-radius:var(--r-sm);padding:14px 16px;margin:0 0 14px;background:#fcfcfb}
+.score__head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.score__name{font-weight:700;font-size:14px}
+.score__value{font-size:30px;font-weight:750;color:var(--a-deep);font-variant-numeric:tabular-nums;line-height:1}
+.score__note{margin:8px 0;font-size:13px;color:var(--muted)}
+.score__note summary{cursor:pointer;color:#475467;font-weight:600}
+.score__note p{margin:6px 0}
+.score__formula{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;
+background:#f0f3f5;border-radius:6px;padding:6px 10px;color:#344054;margin:8px 0 0}
+.dims{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.dim{display:grid;grid-template-columns:1fr 84px 36px 78px;gap:8px;align-items:center;font-size:13px}
+.dim__weight{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.dim__level{display:inline-flex;gap:3px}
+.dim__level i{width:13px;height:7px;border-radius:2px;background:#e5e7eb;display:block}
+.dim__level i.on{background:var(--a)}
+.dim__num{text-align:right;font-variant-numeric:tabular-nums;color:#475467;font-weight:600}
+.dim__calc{text-align:right;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
+font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.conclusions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+.conclusion{border-radius:var(--r-sm);padding:13px 15px;font-size:14px;border:1px solid var(--line)}
+.conclusion--facts{background:#f7f9fb;border-color:#dde5ee;border-left:3px solid #4b7fa8}
+.conclusion--inferences{background:#fbf8f2;border-color:#ece0ca;border-left:3px solid #b58b45}
+.conclusion--unknowns{background:#fbf6f7;border-color:#eed6d9;border-left:3px solid #b96b73}
+.conclusion__note{font-size:12px;color:var(--muted);margin:0 0 8px}
+.conclusion ul{margin:0;padding-left:18px}
+.conclusion li{margin-bottom:5px}
+.fact--weak{color:#6b5a1c}
+.fact__weak-tag{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-right:5px;
+background:#f3f1e6;color:#6b5a1c;font-weight:700}
+.cov{border:1px solid var(--line);border-radius:var(--r-sm);padding:13px 15px;margin:0 0 14px;background:#fcfcfb}
+.cov__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.cov__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin:10px 0 0}
+.cov__cell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px;
+background:#f6f7f9;border-radius:var(--r-sm)}
+.cov__cell--zero{background:var(--warn-soft)}
+.cov__cell--zero .cov__num{color:var(--warn)}
+.cov__num{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:#344054;line-height:1.2}
+.cov__label{font-size:11px;color:var(--muted);text-align:center}
+.cov__warn{margin:10px 0 0;font-size:13px;color:var(--warn);background:var(--warn-soft);
+border-radius:6px;padding:7px 10px;border:1px solid #f0d8c8}
+.cov__note{margin:8px 0 0;font-size:13px;color:#374151}
+.cov__disclaimer{margin:8px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
+.cov__hint{margin:6px 0 0;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fact__ref{display:inline-block;margin-left:4px;font-size:11px;text-decoration:none;
+background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700}
+.fact__ref:hover{background:#d5e3f2}
+.evidence{margin:18px 0 0}
+.evidence h4{padding-bottom:8px;border-bottom:1px solid var(--line)}
+.ev__list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}
+.ev{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px;background:#fdfdfc}
+.ev__head{display:flex;gap:8px;align-items:flex-start}
+.grade{flex:none;font-size:11px;border-radius:4px;padding:2px 7px;font-weight:700}
+.grade--A{background:#e6f2ea;color:#1c6b46}
+.grade--B{background:#e9eef7;color:#2b4a7d}
+.grade--C{background:#f3f1e6;color:#6b5a1c}
+.grade--unknown{background:#f0f0f0;color:#5b5b5b}
+.ev__title{color:#0b4f8a;text-decoration:none;font-weight:600}
+.ev__title:hover{text-decoration:underline}
+.ev p{margin:4px 0;font-size:13px}
+.ev__date{color:#374151}
+.ev__legend{color:var(--muted);font-size:12px}
+.ev__indexed{font-size:12px;color:var(--muted);margin-top:4px}
+.ev__indexed summary{cursor:pointer}
+.risks{margin:16px 0 0;font-size:14px}
+.notrec{margin:24px 0;font-size:14px}
+.plan{margin:28px 0}
+.steps{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:80px 1fr;gap:5px 14px;border-left:3px solid var(--a);
+padding:10px 0 10px 14px;font-size:14px;background:linear-gradient(90deg,#f6faf8,transparent)}
+.step__day{font-weight:700;color:var(--a-deep)}
+.step__output,.step__cost{grid-column:2;font-size:13px;color:var(--muted)}
+.localized{background:#f7f9fb;border:1px solid #dde5ee;border-radius:var(--r-sm);padding:14px 16px;margin:14px 0}
+.plan__actions{display:flex;gap:10px;margin-top:14px}
+.plan__actions button{font-size:13px;padding:8px 15px;background:#fff;color:var(--a)}
+.plan__actions button:hover{background:var(--a-soft)}
+.plan__actions button[disabled]{opacity:.5;cursor:not-allowed}
+.plan__actions button[disabled]:hover{background:#fff}
+.report__foot{border-top:1px solid var(--line);margin-top:36px;padding-top:16px;font-size:12px;color:var(--muted)}
+
+/* ==================== 数据可视化（基于已有结果，不编造） ==================== */
+.viz{border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin:18px 0;
+background:var(--card);box-shadow:var(--shadow-xs)}
+.viz__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+.viz__title{font-size:15px;font-weight:700}
+.viz__note{font-size:11px;color:var(--muted)}
+.viz__row{display:grid;grid-template-columns:72px 1fr 42px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
+.viz__label{color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viz__track{height:10px;background:#eef1f4;border-radius:99px;overflow:hidden}
+.viz__fill{height:100%;border-radius:99px;background:var(--a);transition:width .6s cubic-bezier(.4,0,.2,1)}
+.viz__fill--muted{background:#94a8b8}
+.viz__num{text-align:right;font-weight:700;color:#344054;font-variant-numeric:tabular-nums}
+.viz__row--best .viz__label,.viz__row--best .viz__num{color:var(--a-deep)}
+.viz__row--sub{grid-template-columns:72px 1fr 42px;margin:-4px 0 10px;font-size:11px;color:var(--muted)}
+.viz__row--sub .viz__track{height:5px}
+.viz__row--sub .viz__num{font-weight:500;color:var(--muted)}
+.viz__legend{display:flex;gap:16px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);
+font-size:11px;color:var(--muted);flex-wrap:wrap}
+.viz__legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* ==================== 响应式 ==================== */
+@media(max-width:700px){
+  .home__head h1{font-size:29px}
+  .home__head-row{align-items:flex-start}
+  .home__buddy img{width:52px;height:52px}
+  .home__buddy span{font-size:10px}
+  .home__grid{grid-template-columns:1fr}
+  .case-strip{grid-template-columns:1fr}
+  .home__actions{flex-wrap:wrap}
+  .home__form{padding:22px 18px}
+  .dim{grid-template-columns:1fr 66px 30px 60px}
+  .dim__calc{font-size:10px}
+  .conclusions{grid-template-columns:1fr}
+}
+@media print{
+  .badge{position:static}
+  .home,.rs,.failed,.planpage,.report{box-shadow:none}
+  .case-strip__item,.market,.viz,.cov{break-inside:avoid}
+}
+</style>
+<style>.page-label{padding-top:28px;border-top:2px solid #c9d2da;margin-top:0;font-weight:600}
+section[data-file]{padding-bottom:16px}</style></head>
+<body>
+    <section data-file="goscout_result_live_1204.json">
+      <p class="page-label">◤ 真实结果：goscout_result_live_1204.json</p>
+      
+    <main class="report">
+      
+      <header class="report__head">
+        <h1>便携式咖啡器具</h1>
+        <p class="muted">旅行便携、无需插电、手压萃取</p>
+        <p class="muted">199 CNY　生成时间 2026-12-04T20:23:54.371417+08:00</p>
+      </header>
+      
+    <section class="rec">
+      <div class="rec__head">
+        <h2>建议优先验证</h2>
+        <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
+      </div>
+      <p class="rec__country">美国</p>
+      <p class="rec__reason"><span class="label">理由：</span>三个候选市场中，只有美国取得了面向消费者的零售平台一手商品页，证据充分度相对最高；德国与日本本次均未获得本地一手来源，结论可信度不足，不适合作为首轮验证对象。建议先在美国做小批量投放验证，同时补齐另外两国的本地调研。</p>
+      <p class="rec__meta">
+        <span class="chip">置信度：中</span>
+        <span class="chip">证据充分度：中</span>
+      </p>
+    </section>
+      
+    <section class="viz" data-viz="comparison">
+      <div class="viz__head">
+        <span class="viz__title">三市场横向对比</span>
+        <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
+      </div>
+      
+        <div class="viz__row viz__row--best">
+          <span class="viz__label" title="美国">美国</span>
+          <span class="viz__track"><i class="viz__fill" style="width:100%"></i></span>
+          <span class="viz__num">74</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill" style="width:50%"></i></span>
+          <span class="viz__num">2</span>
+        </div>
+        <div class="viz__row">
+          <span class="viz__label" title="德国">德国</span>
+          <span class="viz__track"><i class="viz__fill" style="width:81%"></i></span>
+          <span class="viz__num">60</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill viz__fill--muted" style="width:2%"></i></span>
+          <span class="viz__num">0</span>
+        </div>
+        <div class="viz__row">
+          <span class="viz__label" title="日本">日本</span>
+          <span class="viz__track"><i class="viz__fill" style="width:73%"></i></span>
+          <span class="viz__num">54</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill viz__fill--muted" style="width:2%"></i></span>
+          <span class="viz__num">0</span>
+        </div>
+      <div class="viz__legend">
+        <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+      </div>
+    </section>
+      <section class="markets" data-count="3">
+    <article class="market" data-country="United States">
+      <header class="market__head">
+        <h3>美国</h3>
+        <span class="chip">证据充分度：中</span>
+      </header>
+
+      
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">74</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 4 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i>
+        </span>
+        <span class="dim__num">4</span>
+        <span class="dim__calc" aria-hidden="true">6×4=24</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 4 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i>
+        </span>
+        <span class="dim__num">4</span>
+        <span class="dim__calc" aria-hidden="true">5×4=20</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">4×3=12</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 4 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i>
+        </span>
+        <span class="dim__num">4</span>
+        <span class="dim__calc" aria-hidden="true">3×4=12</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="2">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
+      </div>
+      
+      
+      
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>户外与通勤场景成熟，免插电与便携的卖点在该市场的商品描述中属于通行语言，用户理解成本低。</p>
+      <p class="market__comp"><span class="label">竞争：</span>零售端已有多个品牌与型号在售，说明需求侧成立；但同时意味着新进入者需要在价格或差异化卖点上给出明确理由。本次检索未获得可核实的份额或销量数据，竞争强度只能定性判断。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <ul class="facts"><li>同类便携式意式咖啡机在美国主流零售平台 eBay 有面向消费者的一手商品页，页面标注了售价与国际运送方式<a class="fact__ref" href="#ev-0-0" aria-label="跳转到来源 1">[1]</a></li></ul>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>该市场是三者中公开证据最易获取的一个，适合作为首轮验证的起点</li><li>定价需要同时对比平台在售价与到手总成本，而不是只看商品标价</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>实际月销量与退货率</li><li>食品接触材料认证的具体清单与办理周期</li><li>主流平台该类目的实际广告与佣金成本</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>食品接触材料与相关认证要求需向官方来源核实</li><li>主流平台类目竞争与广告成本高</li><li>跨境运费与关税会显著压缩低价位商品的利润空间</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（3 条，有效 3 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-0-0" data-grade="A">
+      <div class="ev__head">
+        <span class="grade grade--A">A 较强证据</span>
+        <a class="ev__title" href="https://www.ebay.com/itm/236619850295?_skw=electrical+machines&amp;hash=item3717a46237%3Ag%3AtkgAAeSwSBJphN1R&amp;itmmeta=01KK6TPZZH9QXRHA9C81H0TWDD&amp;itmprp=enc%3AAQALAAAA0LB2JXbe%2Bh2pdWBqbR2c2DvQM1h6NJd6EWSYm9CUmW2imKqf96JMREEhukZzmYID7%2Bh%2FM53e1RPN4q%2BaZTfzPzA3gpujYV8pNGmYeE%2BHJFvmE71rayume9c3vb0fNwHmUbZnq9ezWT1tZsd6ikR8bOTYjPpTPJoTBJknfAt06iOg4EztjUt0wB%2BmtXxtemTWKcBJCKbS0aPFghpirbAJrKpJNjaogmbb5vXeRb9NG%2BaVKN3eH0tWGtqOTu2KoTyg2daTdq6jTuqafulrfamAKdM%3D%7Ctkp%3ABk9SR_r_29qZZw" target="_blank" rel="noopener noreferrer">Portable Espresso Maker, Electric Espresso Machine for Travel, Camping, Recha... | eBay</a>
+      </div>
+      <p class="ev__site">来源站点：www.ebay.com</p>
+      <p class="ev__snippet">便携式浓缩咖啡机,电动浓缩咖啡机,适用于旅行、露营、Recha... - 运送: US $51.58 (约 RMB 356.26) Standard International Shipping . 查看详情 用于运送 跨国运送物品可能需要支付海关处理费和其他费用。 跨国运送 — 物品可能需经海关检查,具体情况视其申报价值而定。 由卖家申报物品的海关价值,且必须遵守海关申报法律。 作为买家,您应注意以下可能出现的情况: • 因海关检查导致延误 。 • 买家必须支付进口税及其他税费 。 • 手续费应在送达时支付 。 您所在国家/地区的海关可以提供更多相关详情,您也可以访问 eBay 的 国际贸易</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>美国主流零售平台的一手商品页，标注了美元售价与国际运送方式</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">官方机构、法规页面、品牌或零售商一手页面</p>
+    </li>
+    <li class="ev" id="ev-0-1" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/plp/1zpresso-mini" target="_blank" rel="noopener noreferrer">1zpresso mini: Best Portable Espresso Maker 2026</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">1zpresso mini Results from 1000000+ products and 50000+ suppliers 2026-11-06 Key considerations Unit Price : $0.3 $6800 + Quantity : Product attributes: Conical Burr Stainless Steel Burr Ceramic Burr External Adjustment Internal Adjustment Stepped Adjustment Step-less Adjustment Magnetic Catch Cup F</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>该品类存在多个在售型号与供应商报价区间，用于判断竞争密度</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-11-06（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-0-2" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://sourcing.hktdc.com/zh-Hant/Product-Detail/portable-espresso-maker-1Z03P7JBK" target="_blank" rel="noopener noreferrer">portable espresso maker | 廚房/烹飪用具及配件 | 家庭電器</a>
+      </div>
+      <p class="ev__site">来源站点：sourcing.hktdc.com</p>
+      <p class="ev__snippet">portable espresso maker 生產所需時間: 10-15 日 運送方式: expresso, sea, truck, train or expresso 品牌: DENORGIN 型號編號: KF-JN-02 PRO2.0 是否可訂造: 可以 瓦特 (W): 74 Pump pressure: 20bar Heat function: Heat water within 6minutes compatible with : big capsule, cmall capsule and coffee grounds water tank capacity: 80ml coffe</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>该品类存在成规模的供货与定制渠道</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-03-29（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article>
+    <article class="market" data-country="Germany">
+      <header class="market__head">
+        <h3>德国</h3>
+        <span class="chip">证据充分度：中</span>
+      </header>
+
+      
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">60</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">6×3=18</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">5×3=15</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">4×3=12</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">3×3=9</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="0">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
+      </div>
+      <p class="cov__note">没有可确认的目标国本地来源，本地证据为零</p>
+      <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
+      
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>该市场对材质、耐用性与质保说明的要求通常更高，产品页需要补充材质与清洗维护说明；此判断需要本地一手来源进一步验证。</p>
+      <p class="market__comp"><span class="label">竞争：</span>本次检索未能获得德国本地零售平台或本地品牌官网的一手页面，可见内容集中在跨境选品与评测类站点，因此竞争格局只能作初步推测，不足以支撑定量判断。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <ul class="facts"><li>德语咖啡内容站对浓缩咖啡的制备方式有专门说明，该市场具备品类认知基础<a class="fact__ref" href="#ev-1-0" aria-label="跳转到来源 1">[1]</a></li></ul>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>在取得本地一手来源之前，不建议把该市场排在首轮验证</li><li>材质与质保说明可能是该市场转化的关键信息项</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>本地零售平台的实际在售价格区间</li><li>欧盟合规所需文件清单与办理成本</li><li>本地物流与退货的实际成本结构</li><li>本次检索未获得本地一手零售或品牌来源，以上判断均待人工验证</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>欧盟食品接触材料与包装法规需向官方来源核实</li><li>消费者保护与退换货要求严格</li><li>需要德语化的产品说明与售后支持</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（2 条，有效 2 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-1-0" data-grade="B">
+      <div class="ev__head">
+        <span class="grade grade--B">B 中等证据</span>
+        <a class="ev__title" href="https://kaffee.org/espresso" target="_blank" rel="noopener noreferrer">Espresso: Zubereitung und weitere Infos  |  kaffee.org</a>
+      </div>
+      <p class="ev__site">来源站点：kaffee.org</p>
+      <p class="ev__snippet">Ein Espresso bezeichnet die Art, Kaffee so zuzubereiten, dass er sehr stark konzentriert ist, weswegen er stets in sehr kleinen Tassen serviert wird, die nur etwa 40 ml beinhalten können. Herkunft und Geschichte Um etwa 1900 entstand im italienischen Mailand die Methode, Kaffee als Espresso (damals </p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>德语咖啡内容站对浓缩咖啡制备的说明，显示该市场存在成熟的品类认知基础</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
+    </li>
+    <li class="ev" id="ev-1-1" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/plp/germanica-portable-coffee-maker-review" target="_blank" rel="noopener noreferrer">germanica portable coffee maker review: Best Picks 2025</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">Results from 46000+ products and 12000+ suppliers 2026-11-12 Select by: $0.1 $100 + Best Selling MOQ &lt; 5 Verified Supplier 5+ Years Supplier Exp. Manufacturer Only 4.5+ Supplier Rating More filters Apply 1/1 Matches all Custom Stainless Steel Portable Handheld Coffee Blender Self-Stirring German Lan</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>存在面向德国市场的便携咖啡器具选品内容，作为竞争存在的线索</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-11-12（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article>
+    <article class="market" data-country="Japan">
+      <header class="market__head">
+        <h3>日本</h3>
+        <span class="chip">证据充分度：低</span>
+      </header>
+
+      <p class="alert alert--warn" data-insufficient="true">当前公开资料不足，该市场结论可信度较低，建议人工验证。</p>
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">54</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">6×3=18</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">5×3=15</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">4×2=8</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">3×3=9</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="0">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">归属不明</span></div>
+      </div>
+      <p class="cov__note">没有可确认的目标国本地来源，本地证据为零</p>
+      <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
+      <p class="cov__warn">无可追溯事实支撑结论</p>
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>体积小巧与免插电在该市场可能具备吸引力，但当地对做工细节与包装的要求通常较高；此判断缺少本地一手来源支撑。</p>
+      <p class="market__comp"><span class="label">竞争：</span>本次检索未能获得日本本地电商或本地品牌的一手页面，日语关键词检索返回结果极少，因此无法判断本地品牌密度与价格带，竞争结论证据不足。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <p class="muted">暂无数据</p>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>本次未获得日本本地一手来源，型号竞争密集的判断来自跨境选品内容，属推断而非事实</li><li>在补齐本地价格带与品牌格局前，该市场不适合作为首轮验证对象</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>本地电商的实际价格区间与主力品牌</li><li>本地消费者对便携咖啡器具的具体使用场景偏好</li><li>日语关键词检索返回结果极少，本次未获得本地一手来源，以上判断均待人工验证</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>本地品牌信任门槛高</li><li>日语本地化与客服成本</li><li>与本地成熟品牌正面比价时定价空间受限</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（2 条，有效 2 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-2-0" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/business/portable-espresso-maker-best-sellers" target="_blank" rel="noopener noreferrer">Best Portable Espresso Maker 2026: Top Sellers Revealed</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">This report provides an analysis of the best-selling portable espresso makers, examining market trends, competitive landscapes, and high-performance product candidates for 2025-2026. Assumptions / Scope The scope of this research covers the global portable espresso maker market, focusing on the 2025</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>该品类在售型号密集，提示竞争密度较高</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-10-23（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-2-1" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/plp/pcm03s-max-smart-portable-espresso-maker-by-cera" target="_blank" rel="noopener noreferrer">pcm03s max smart portable espresso maker by cera</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">Results from 57000+ products and 5300+ suppliers 2026-10-31 Key considerations Unit Price : $1 $1750 + Quantity : Product attributes: 15 Bar Pressure PID Temperature Control Integrated Grinder Milk Frother Programmable Brewing Pre-infusion Function Removable Water Tank Cup Warmer Pressure Gauge Drip</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>存在围绕功能规格的型号竞争</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-10-31（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article></section>
+      
+    <section class="notrec">
+      <h3>为什么不推荐其他市场</h3>
+      <ul><li><strong>Germany</strong>：本次检索未获得本地一手零售或品牌来源，证据强度低，建议补充本地调研后再评估</li><li><strong>Japan</strong>：日语检索返回结果极少，未获得本地一手来源，且该品类型号竞争密集，不建议作为首站</li></ul>
+    </section>
+      
+    <section class="plan">
+      <h3>7 日低成本验证计划</h3>
+      <ol class="steps">
+      <li class="step" data-day="1">
+        <span class="step__day">第 1 天</span>
+        <span class="step__task">在美国主流零售平台锁定五个同类在售商品，逐一记录标价、运费、卖点与差评关键词</span>
+        <span class="step__output"><span class="label">产出物：</span>竞品对照表</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本，约两小时</span>
+      </li>
+      <li class="step" data-day="2">
+        <span class="step__day">第 2 天</span>
+        <span class="step__task">根据差评关键词改写英文标题与三条卖点，产出两个可对比版本</span>
+        <span class="step__output"><span class="label">产出物：</span>英文文案两版</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="3">
+        <span class="step__day">第 3 天</span>
+        <span class="step__task">向官方来源核实食品接触材料与平台类目准入要求，只记录可引用的官方链接</span>
+        <span class="step__output"><span class="label">产出物：</span>合规待办清单与官方来源链接</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="4">
+        <span class="step__day">第 4 天</span>
+        <span class="step__task">补齐德国与日本的本地一手来源，优先本地零售平台与本地品牌官网</span>
+        <span class="step__output"><span class="label">产出物：</span>两国本地来源清单与证据等级标注</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="5">
+        <span class="step__day">第 5 天</span>
+        <span class="step__task">拍摄三张使用场景图，覆盖通勤、露营与住宿场景</span>
+        <span class="step__output"><span class="label">产出物：</span>场景图素材</span>
+        <span class="step__cost"><span class="label">预计成本：</span>低</span>
+      </li>
+      <li class="step" data-day="6">
+        <span class="step__day">第 6 天</span>
+        <span class="step__task">用小额预算做一次投放测试，观察点击率与加购率</span>
+        <span class="step__output"><span class="label">产出物：</span>投放测试数据表</span>
+        <span class="step__cost"><span class="label">预计成本：</span>中</span>
+      </li>
+      <li class="step" data-day="7">
+        <span class="step__day">第 7 天</span>
+        <span class="step__task">汇总数据，决定继续投入、调整定价还是更换首站市场</span>
+        <span class="step__output"><span class="label">产出物：</span>首站验证结论</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li></ol>
+      
+      <section class="localized">
+        <h4>目标市场文案建议</h4>
+        <p><span class="label">语言：</span>English</p>
+        <p><span class="label">标题：</span>Pocket Espresso Maker - Real Espresso Anywhere, No Power Needed</p>
+        <p class="label">卖点：</p>
+        <ul class="localized__points"><li>Hand-pressed brewing, no battery and no outlet required</li><li>Fits in a backpack side pocket for commute and camping</li><li>Rinse-and-go cleaning, ready for the next cup in under a minute</li></ul>
+      </section>
+      <div class="plan__actions">
+        <button type="button" data-action="copy-plan">复制计划</button>
+        <button type="button" data-action="regenerate" disabled title="该功能需后端接口支持，当前版本暂未开放">重新生成文案</button>
+      </div>
+    </section>
+      <footer class="report__foot"><p>本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。</p></footer>
+    </main>
+    </section>
+    <section data-file="goscout_result_pet_1204.json">
+      <p class="page-label">◤ 真实结果：goscout_result_pet_1204.json</p>
+      
+    <main class="report">
+      
+      <header class="report__head">
+        <h1>宠物自动循环饮水机</h1>
+        <p class="muted">不锈钢/PP 材质，2L 容量，循环过滤、静音泵、部分型号支持无线充电</p>
+        <p class="muted">199 CNY　生成时间 2026-12-04T20:23:54.257106+08:00</p>
+      </header>
+      
+    <section class="rec">
+      <div class="rec__head">
+        <h2>建议优先验证</h2>
+        <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
+      </div>
+      <p class="rec__country">日本</p>
+      <p class="rec__reason"><span class="label">理由：</span>三个市场中只有日本同时取得了本地媒体内容与零售平台商品页，本地语言检索通道有效，证据可追溯性最好；美国侧虽供应链记录最完整，但本次没有任何一手零售页，结论无法落地；德国侧德语检索完全跑偏，不具备继续投入的条件。建议以日本作为首轮验证市场，同时补做美国的一手零售调研。</p>
+      <p class="rec__meta">
+        <span class="chip">置信度：低</span>
+        <span class="chip">证据充分度：中</span>
+      </p>
+    </section>
+      
+    <section class="viz" data-viz="comparison">
+      <div class="viz__head">
+        <span class="viz__title">三市场横向对比</span>
+        <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
+      </div>
+      
+        <div class="viz__row">
+          <span class="viz__label" title="美国">美国</span>
+          <span class="viz__track"><i class="viz__fill" style="width:87%"></i></span>
+          <span class="viz__num">54</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill" style="width:25%"></i></span>
+          <span class="viz__num">1</span>
+        </div>
+        <div class="viz__row">
+          <span class="viz__label" title="德国">德国</span>
+          <span class="viz__track"><i class="viz__fill" style="width:85%"></i></span>
+          <span class="viz__num">53</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill viz__fill--muted" style="width:2%"></i></span>
+          <span class="viz__num">0</span>
+        </div>
+        <div class="viz__row viz__row--best">
+          <span class="viz__label" title="日本">日本</span>
+          <span class="viz__track"><i class="viz__fill" style="width:100%"></i></span>
+          <span class="viz__num">62</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill" style="width:25%"></i></span>
+          <span class="viz__num">1</span>
+        </div>
+      <div class="viz__legend">
+        <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+      </div>
+    </section>
+      <section class="markets" data-count="3">
+    <article class="market" data-country="United States">
+      <header class="market__head">
+        <h3>美国</h3>
+        <span class="chip">证据充分度：低</span>
+      </header>
+
+      <p class="alert alert--warn" data-insufficient="true">当前公开资料不足，该市场结论可信度较低，建议人工验证。</p>
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">54</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">6×3=18</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">5×3=15</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">4×2=8</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">3×3=9</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="1">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">归属不明</span></div>
+      </div>
+      <p class="cov__note">有来源但没有可追溯事实，结论无法落地</p>
+      
+      <p class="cov__warn">无可追溯事实支撑结论</p>
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>2L 容量与循环过滤属于该品类的通行配置，美国市场对不锈钢材质与静音泵有明确偏好，但这一点需要一手商品页的评论数据验证，本次未取得。</p>
+      <p class="market__comp"><span class="label">竞争：</span>本次检索在美国没有拿到任何零售平台的一手商品页，返回结果被跨境选品聚合站与代发平台占满。因此竞争格局只能定性判断：品类存在大量在售型号，但无法给出可核实的品牌集中度或价格带。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <p class="muted">暂无数据</p>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>美国是三个市场中唯一出现「本地发货 + 现货代发」记录的，供应链侧最成熟</li><li>本次美国侧证据全部来自聚合站与 B2B 站，无法支撑任何可追溯的事实陈述</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>美国主流零售平台的实际在售价与销量排名</li><li>该品类外观专利的具体覆盖范围与规避成本</li><li>宠物电器的认证清单与办理周期</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>该类目在美国存在外观专利密集下证的情况，需逐款比对专利号</li><li>宠物电器涉及电气安全要求，需向官方来源核实</li><li>跨境运费与关税对低价位商品利润压缩明显</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（3 条，有效 3 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-0-0" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.doba.com/product/PyqtQhNcWcve/dropshipping-2l676oz-automatic-electric-pet-water-fountain-stainless-steel-pet-drinking-fountain-cat-dog-water-dispenser.html" target="_blank" rel="noopener noreferrer">Dropship 2L/67.6Oz Automatic Electric Pet Water Fountain Stainless Steel Pet Drinking Fountain Cat Dog Water Dispenser to Sell Online at a Lower Price | Doba</a>
+      </div>
+      <p class="ev__site">来源站点：www.doba.com</p>
+      <p class="ev__snippet">By Linx Deals Item No.: D0102HGNKHA Type: Fountain Filter Inventory: Sign Up to See Inventory Ship from: United States Linx Deals Available Item Count : 2052 Shipping Origin : United States Freight Strategy : Free Shipping &amp; Variable Shipping Estimated Processing Time : 2-3 Business Days More Produc</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>美国发货的一件代发商品页，标注了 2L 规格与可代发状态，说明该规格在美国有现成供应链</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-0-1" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.ecer.com/corp/details-uuuf1rw-p1ga83t-dog-water-bowl-drinking-dispenser-rounded-automatic-pet-fountain-cats-and-dogs-all-sizes.html" target="_blank" rel="noopener noreferrer">Dog Water Bowl Drinking Dispenser Rounded Automatic Pet Fountain Cats and Dogs All Sizes from China Factory</a>
+      </div>
+      <p class="ev__site">来源站点：www.ecer.com</p>
+      <p class="ev__snippet">Product Specification | LCD Display | NO | Usage | Pet Feeding Water | | --- | --- | --- | --- | | Place of Origin | China | Shape | Rounded | | Time Setting | NO | Power Source | CHARGE | | Size | 14*14*15cm | Packaging Details | by carton | | Material | Ceramics, Ceramics | Model Number | AUTFDR06</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>B2B 规格页列出了自动宠物饮水器的参数结构，可用于判断品类的基本配置维度</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-0-2" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://zhuanlan.zhihu.com/p/2112138629850124519?utm_medium=openapi_platform&amp;utm_source=b38f6831b176" target="_blank" rel="noopener noreferrer">紧急!美国站公布一批“上架即违规”产品,卖家千万别踩雷! - 知乎</a>
+      </div>
+      <p class="ev__site">来源站点：zhuanlan.zhihu.com</p>
+      <p class="ev__snippet">专利号：USD1158100S 申请日期：2025年5月7日 下证日期：2026年12月1日 17.手机支架 专利名称：Mobile phone holder 专利号：USD1157749S 申请日期：2025年4月22日 下证日期：2026年11月24日 18.意面晾干架 专利名称：Pasta drying rack 专利号：USD1158076S 申请日期：2025年10月24日 下证日期：2026年12月1日 19.夜灯 专利名称：Night light 专利号：USD1158603S 申请日期：2025年11月7日 下证日期：2026年12月1日 20.戒指 专利名称：Ring 专利号</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>中文跨境卖家资讯提到美国站的外观专利下证批次，提示该类目存在专利风险</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-12-04（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article>
+    <article class="market" data-country="Germany">
+      <header class="market__head">
+        <h3>德国</h3>
+        <span class="chip">证据充分度：中</span>
+      </header>
+
+      
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">53</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">6×3=18</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">5×3=15</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">4×2=8</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">3×2=6</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="0">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
+      </div>
+      <p class="cov__note">没有可确认的目标国本地来源，本地证据为零</p>
+      <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
+      
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>德国市场对材质、可清洗性与质保说明的要求通常更高，但这属于经验判断，本次没有任何德国本地一手来源可以支撑，不作结论。</p>
+      <p class="market__comp"><span class="label">竞争：</span>德语本地检索返回的是猫粮营养、宠物保险、语法练习与词典条目，没有一条是德国本地零售平台或本地品牌的宠物饮水机页面。可见内容全部来自英文站或跨境聚合站，因此德国的竞争格局本次无法判断。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <ul class="facts"><li>英文评测站对猫用饮水机做过横向对比，指出猫在沙漠环境进化而来、饮水意愿偏低，因此流动水是主要选购动机<a class="fact__ref" href="#ev-1-0" aria-label="跳转到来源 1">[1]</a></li></ul>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>德语本地检索完全跑偏（返回猫粮、保险、语法、词典），说明该品类的德语检索通道对本项目不可用</li><li>德国的高等级来源实际都是美国站点，不能当作德国本地证据使用</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>德国本地零售平台的在售型号与价格带</li><li>德国本地品牌与渠道结构</li><li>德语区对该品类的实际需求规模</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>欧盟电气安全与食品接触材料法规需向官方来源核实</li><li>德语关键词命中率极低，本地渠道调研成本被低估的风险高</li><li>本地零售平台准入与退货政策需单独确认</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（3 条，有效 3 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-1-0" data-grade="B">
+      <div class="ev__head">
+        <span class="grade grade--B">B 中等证据</span>
+        <a class="ev__title" href="https://www.cnet.com/home/smart-home/best-cat-water-fountains" target="_blank" rel="noopener noreferrer">Best Cat Water Fountains of 2026: High-Tech Hydration - CNET</a>
+      </div>
+      <p class="ev__site">来源站点：www.cnet.com</p>
+      <p class="ev__snippet">An old water bowl doesn’t always do the trick, especially for house cats, who evolved in a desert environment and may not drink as much water as they should. They often prefer water that moves, signaling that it’s fresh and clean -- which brings me to today’s smart pet fountains . evolved in a deser</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>英文评测站对猫用饮水机的横向对比，包含该品类的选购维度</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-06-15（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
+    </li>
+    <li class="ev" id="ev-1-1" data-grade="B">
+      <div class="ev__head">
+        <span class="grade grade--B">B 中等证据</span>
+        <a class="ev__title" href="https://wopet.com/how-to-keep-your-pets-healthy" target="_blank" rel="noopener noreferrer">Top 15 Useful Tips to Keep Your Pets Healthy And Happy</a>
+      </div>
+      <p class="ev__site">来源站点：wopet.com</p>
+      <p class="ev__snippet">Keeping pets healthy is crucial for their well-being and longevity. A healthy pet enjoys a longer lifespan and a better quality of life, bringing more joy to your household. In this blog, we will explore how to keep pets healthy with 15 essential tips. 1. Balanced Diet A nutritious diet is fundament</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>宠物品牌内容站关于宠物健康饮水的科普文章</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2024-06-13（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
+    </li>
+    <li class="ev" id="ev-1-2" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/plp/private-label-cat-water-fountain" target="_blank" rel="noopener noreferrer">Private Label Cat Water Fountain: Custom &amp; Reliable</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">private label cat water fountain Results from 36000+ products and 5300+ suppliers 2026-11-21 Key considerations Unit Price : $1 $900 + Quantity : Product attributes: 304 stainless steel Multi-filtration system Ultra-quiet pump Automatic shut-off Water level indicator UV sterilization Wireless pump M</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>跨境选品聚合站存在宠物饮水机的白标定制内容，作为该品类存在代工与白标供给的线索</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-11-21（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article>
+    <article class="market" data-country="Japan">
+      <header class="market__head">
+        <h3>日本</h3>
+        <span class="chip">证据充分度：中</span>
+      </header>
+
+      
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">62</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 4 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i>
+        </span>
+        <span class="dim__num">4</span>
+        <span class="dim__calc" aria-hidden="true">6×4=24</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">5×3=15</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">4×2=8</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">3×3=9</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="1">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">归属不明</span></div>
+      </div>
+      
+      
+      
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>日本市场对静音、省电与清洁便利性敏感，无线充电型号在当地二手与租赁渠道已有流通，配置方向基本吻合；此判断需要本地一手来源进一步验证。</p>
+      <p class="market__comp"><span class="label">竞争：</span>日本侧出现了本地科技媒体的新品报道，说明智能宠物家电在当地是活跃品类；但本次未取得日本本地零售平台的在售型号清单，竞争密度只能定性判断。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <ul class="facts"><li class="fact fact--weak"><span class="fact__weak-tag">待验证</span>零售平台存在 Penn-Plax 塑料宠物饮水机的一手商品页，8 杯容量、带自动断电功能、含可更换滤芯</li><li>日本科技媒体报道 SwitchBot 在日本开卖 homerunPET 系列智能宠物家电，产品线包含宠物饮水机<a class="fact__ref" href="#ev-2-1" aria-label="跳转到来源 2">[2]</a></li></ul>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>三个市场里只有日本同时拿到了本地媒体内容与零售商品页，本地语言检索通道最有效</li><li>日本出现租赁平台在售宠物喂食器，提示当地存在「先租后买」的消费习惯，可作为差异化切入点</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>日本本地零售平台的在售型号与价格带</li><li>PSE 认证对该品类的具体适用条件</li><li>当地主流渠道的佣金与账期</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>日本电气用品安全法（PSE）适用性需向官方来源核实</li><li>本地渠道以租赁与二手流通并存，定价体系与欧美不同</li><li>日语关键词命中率明显高于德语，但仍以聚合站为主</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（3 条，有效 3 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-2-0" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.rakuten.com/products/penn-plax-plastic-pet-water/00030172065965_upc" target="_blank" rel="noopener noreferrer">Penn-Plax Plastic Pet Water Fountain with Auto Shutoff, 8 Cups Best Deals &amp; Sales - June 2026 | Rakuten</a>
+      </div>
+      <p class="ev__site">来源站点：www.rakuten.com</p>
+      <p class="ev__snippet">Pets / Pet Food Product details Need a trusty waterer to go with your pet feeder? Try the Penn-Plax Plastic Pet Water Fountain with Auto Shutoff! This cat/dog Life Clear Springs pet fountain provides your pet with continuous aerated, free-flowing water. This pet water fountain includes a replaceable</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>零售平台的一手商品页，标注了 8 杯容量与自动断电功能</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-2-1" data-grade="B">
+      <div class="ev__head">
+        <span class="grade grade--B">B 中等证据</span>
+        <a class="ev__title" href="https://www.smartwatchlife.jp/76026" target="_blank" rel="noopener noreferrer">SwitchBotがスマートペット家電「homerunPET」の取り扱いを開始|全自動猫トイレ・自動給餌器・ドライヤーハウスなど8製品、SwitchBotアプリ対応も順次 - Smart Watch Life|スマートウォッチとガジェットのデジタル活用専門メディア</a>
+      </div>
+      <p class="ev__site">来源站点：www.smartwatchlife.jp</p>
+      <p class="ev__snippet">Table of Contents Toggle 「見守り」から「毎日のケア」へ広がるSwitchBot 空気清浄機Airbo|抜け毛とニオイに特化 全自動猫トイレ Loobo Max|猫砂の補充まで自動 ペットドライヤーハウス Drybo|ハウスに入れて全身を乾かす スマートペットフィーダー|1日最大8回の自動給餌 ペットウォーターファウンテンとペットブロワー 価格とセール情報 まとめ あわせて読みたい関連記事 Table of Contents スマートホーム製品でおなじみのSwitchBotが、ペット家電に手を広げます。SWITCHBOT株式会社は2026年8月4日、ペット家電ブランド「</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>日本科技媒体对 SwitchBot 智能宠物家电产品线的报道，提到宠物饮水机与自动喂食器</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-08-04（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
+    </li>
+    <li class="ev" id="ev-2-2" data-grade="B">
+      <div class="ev__head">
+        <span class="grade grade--B">B 中等证据</span>
+        <a class="ev__title" href="https://manualspro.net/645502-petnf-pf044-cat-water-fountain-instruction-manual" target="_blank" rel="noopener noreferrer">PETNF PF044 Cat Water Fountain Instruction Manual</a>
+      </div>
+      <p class="ev__site">来源站点：manualspro.net</p>
+      <p class="ev__snippet">Table of Contents PETNF PF044 Cat Water Fountain Pump Durability Notice and Solutions PRODUCT DESCRIPTION Parameters Packing List USAGE METHOD PRODUCT INSTALLATION DIAGRAM CLEANING PRECAUTIONS REGULATING WATER FLOW INTELLIGENT MODULE FREQUENTLY ASKED QUESTIONS VIDEO – PRODUCT OVERVIEW Read User Manu</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>宠物饮水机的说明书页，列出了泵的耐用性注意事项与清洗步骤</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
+    </li></ol>
+      </section>
+    </article></section>
+      
+    <section class="notrec">
+      <h3>为什么不推荐其他市场</h3>
+      <ul><li><strong>Germany</strong>：德语本地检索返回猫粮、保险、语法与词典条目，未获得任何德国本地宠物饮水机来源，不具备判断基础</li><li><strong>United States</strong>：供应链侧记录完整，但本次未取得任何零售平台一手商品页，全部证据为聚合站与 B2B 站，不足以支撑结论</li></ul>
+    </section>
+      
+    <section class="plan">
+      <h3>7 日低成本验证计划</h3>
+      <ol class="steps">
+      <li class="step" data-day="1">
+        <span class="step__day">第 1 天</span>
+        <span class="step__task">在日本主流零售与比价平台锁定五个同类在售型号，逐一记录售价、容量、泵噪音与差评关键词</span>
+        <span class="step__output"><span class="label">产出物：</span>日本竞品对照表</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本，约两小时</span>
+      </li>
+      <li class="step" data-day="2">
+        <span class="step__day">第 2 天</span>
+        <span class="step__task">按差评关键词改写日文标题与三条卖点，产出两个可对比版本</span>
+        <span class="step__output"><span class="label">产出物：</span>日文文案两版</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="3">
+        <span class="step__day">第 3 天</span>
+        <span class="step__task">向官方来源核实 PSE 认证对该品类的适用条件，只记录可引用的官方链接</span>
+        <span class="step__output"><span class="label">产出物：</span>合规待办清单与官方来源链接</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="4">
+        <span class="step__day">第 4 天</span>
+        <span class="step__task">补齐美国一手零售页与德国本地来源，若德语通道仍无效则改用英语定向检索德国本地域名</span>
+        <span class="step__output"><span class="label">产出物：</span>两国本地来源清单与证据等级标注</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="5">
+        <span class="step__day">第 5 天</span>
+        <span class="step__task">拍摄三张使用场景图，覆盖独居上班族、多猫家庭与租房场景</span>
+        <span class="step__output"><span class="label">产出物：</span>场景图素材</span>
+        <span class="step__cost"><span class="label">预计成本：</span>低</span>
+      </li>
+      <li class="step" data-day="6">
+        <span class="step__day">第 6 天</span>
+        <span class="step__task">用小额预算在日本做一次投放测试，观察点击率与加购率</span>
+        <span class="step__output"><span class="label">产出物：</span>投放测试数据表</span>
+        <span class="step__cost"><span class="label">预计成本：</span>中</span>
+      </li>
+      <li class="step" data-day="7">
+        <span class="step__day">第 7 天</span>
+        <span class="step__task">汇总数据，决定继续投入、调整定价还是更换首站市场</span>
+        <span class="step__output"><span class="label">产出物：</span>首站验证结论</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li></ol>
+      
+      <section class="localized">
+        <h4>目标市场文案建议</h4>
+        <p><span class="label">语言：</span>Japanese</p>
+        <p><span class="label">标题：</span>静音循環 ペット給水器 — 毎日新鮮な水を、手間なく</p>
+        <p class="label">卖点：</p>
+        <ul class="localized__points"><li>ポンプ音は図書館レベル、夜間も気にならない</li><li>2L 大容量で留守番中も水切れしない</li><li>分解して丸洗いできるので、清潔を保ちやすい</li></ul>
+      </section>
+      <div class="plan__actions">
+        <button type="button" data-action="copy-plan">复制计划</button>
+        <button type="button" data-action="regenerate" disabled title="该功能需后端接口支持，当前版本暂未开放">重新生成文案</button>
+      </div>
+    </section>
+      <footer class="report__foot"><p>本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。</p></footer>
+    </main>
+    </section>
+    <section data-file="goscout_result_bottle_1204.json">
+      <p class="page-label">◤ 真实结果：goscout_result_bottle_1204.json</p>
+      
+    <main class="report">
+      
+      <header class="report__head">
+        <h1>不锈钢真空保温杯</h1>
+        <p class="muted">304/316 不锈钢双层真空，500ml，旋盖防漏，可选弹跳吸管款</p>
+        <p class="muted">89 CNY　生成时间 2026-12-04T20:23:54.100866+08:00</p>
+      </header>
+      
+    <section class="rec">
+      <div class="rec__head">
+        <h2>建议优先验证</h2>
+        <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
+      </div>
+      <p class="rec__country">美国</p>
+      <p class="rec__reason"><span class="label">理由：</span>三个市场本次都没有取得本地一手来源，严格说都不具备推荐条件。相对而言美国侧拿到了市场研究机构对该品类的独立跟踪报告，说明品类成熟度可被外部验证；德国与日本侧连这个都没有。置信度只能给「低」。这个结论本身应被视为「检索通道不足以支撑选品决策」的证据，而不是「美国市场更好」的证据。</p>
+      <p class="rec__meta">
+        <span class="chip">置信度：低</span>
+        <span class="chip">证据充分度：低</span>
+      </p>
+    </section>
+      
+    <section class="viz" data-viz="comparison">
+      <div class="viz__head">
+        <span class="viz__title">三市场横向对比</span>
+        <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
+      </div>
+      
+        <div class="viz__row viz__row--best">
+          <span class="viz__label" title="美国">美国</span>
+          <span class="viz__track"><i class="viz__fill" style="width:100%"></i></span>
+          <span class="viz__num">59</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill viz__fill--muted" style="width:2%"></i></span>
+          <span class="viz__num">0</span>
+        </div>
+        <div class="viz__row">
+          <span class="viz__label" title="德国">德国</span>
+          <span class="viz__track"><i class="viz__fill" style="width:98%"></i></span>
+          <span class="viz__num">58</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill viz__fill--muted" style="width:2%"></i></span>
+          <span class="viz__num">0</span>
+        </div>
+        <div class="viz__row">
+          <span class="viz__label" title="日本">日本</span>
+          <span class="viz__track"><i class="viz__fill" style="width:95%"></i></span>
+          <span class="viz__num">56</span>
+        </div>
+        <div class="viz__row viz__row--sub">
+          <span class="viz__label">本地证据</span>
+          <span class="viz__track"><i class="viz__fill viz__fill--muted" style="width:2%"></i></span>
+          <span class="viz__num">0</span>
+        </div>
+      <div class="viz__legend">
+        <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
+        <span><i style="background:#94a8b8"></i>本地来源条（每格代表 1 条，0 条显示灰点）</span>
+      </div>
+    </section>
+      <section class="markets" data-count="3">
+    <article class="market" data-country="United States">
+      <header class="market__head">
+        <h3>美国</h3>
+        <span class="chip">证据充分度：低</span>
+      </header>
+
+      <p class="alert alert--warn" data-insufficient="true">当前公开资料不足，该市场结论可信度较低，建议人工验证。</p>
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">59</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">6×3=18</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 4 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i>
+        </span>
+        <span class="dim__num">4</span>
+        <span class="dim__calc" aria-hidden="true">5×4=20</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">4×2=8</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">3×3=9</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="0">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">归属不明</span></div>
+      </div>
+      <p class="cov__note">没有可确认的目标国本地来源，本地证据为零</p>
+      <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
+      <p class="cov__warn">无可追溯事实支撑结论</p>
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>不锈钢真空保温杯是全球标准化产品，规格语言通用，美国市场不存在理解障碍。但这一判断基于常识而非本次检索所得，不作为结论。</p>
+      <p class="market__comp"><span class="label">竞争：</span>本次美国侧 3 次检索（retail / competitor / review）返回的全部是跨境选品聚合站与市场研究通稿站，没有一条来自美国零售平台。因此美国的竞争格局无法判断，只能确认该品类在美国是被市场研究机构跟踪的成熟品类。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <p class="muted">暂无数据</p>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>美国侧三次检索全部落在聚合站与研究通稿站，说明该品类的英文检索通道已被 B2B 内容占据</li><li>市场研究通稿里的规模数字无法核实，按红线不得引用</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>美国主流零售平台的实际在售价与销量排名</li><li>该品类在美国的品牌集中度</li><li>FDA 食品接触材料的具体合规路径</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>美国零售平台该类目品牌集中度高，新进入者需明确差异化</li><li>食品接触不锈钢的 FDA 合规要求需向官方来源核实</li><li>跨境运费对低价位商品利润压缩明显</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（3 条，有效 3 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-0-0" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/plp/aquaflask" target="_blank" rel="noopener noreferrer">Aquaflask: Premium Insulated Water Bottles for All</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">Results from 46000+ products and 12000+ suppliers 2026-11-18 Key considerations Unit Price : $0.1 $100 + Select by: Best Selling MOQ &lt; 5 5+ Years Supplier Exp. Verified Supplier Manufacturer Only Apply All products 1/1 Matches all Best Products 600ml Stainless Steel Vacuum Flask Customized Color Log</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>跨境选品聚合站列出了该品类在美国市场的在售型号与报价区间，可作竞争密度的线索</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-11-18（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-0-1" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.businessresearchinsights.com/market-reports/reusable-water-bottles-market-121468" target="_blank" rel="noopener noreferrer">Reusable Water Bottles Market Size &amp; Outlook, 2026-2035</a>
+      </div>
+      <p class="ev__site">来源站点：www.businessresearchinsights.com</p>
+      <p class="ev__snippet">Download Free Sample to learn more about this report REUSABLE WATER BOTTLES MARKET OVERVIEW The reusable water bottles market, valued at USD 10.37 Billion in 2026 and ultimately hitting USD 18.29 Billion by 2035 at a steady CAGR of 6.4% from 2026 to 2035. The reusable water bottle market has seen a </p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>市场研究机构发布了可重复使用水瓶的市场规模报告，但正文数字无法核实</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-04-09（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-0-2" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/business/hot-selling-thermos-self-cleaning-led-uv-water-bottles" target="_blank" rel="noopener noreferrer">Hot Selling Thermos Self-Cleaning LED UV Water Bottles</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">Research Scope and Market Assumptions The research focuses on the global and United States markets for self-cleaning water bottles, specifically those utilizing LED UV-C sterilization technology. The timeframe for this analysis covers current market momentum (2024–2025) and extends through the forec</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>跨境选品聚合站列出了该品类在美国市场的热销型号，作为竞争存在的线索</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-11-22（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article>
+    <article class="market" data-country="Germany">
+      <header class="market__head">
+        <h3>德国</h3>
+        <span class="chip">证据充分度：中</span>
+      </header>
+
+      
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">58</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">6×3=18</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 4 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i>
+        </span>
+        <span class="dim__num">4</span>
+        <span class="dim__calc" aria-hidden="true">5×4=20</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">4×2=8</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">3×2=6</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="0">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">归属不明</span></div>
+      </div>
+      <p class="cov__note">没有可确认的目标国本地来源，本地证据为零</p>
+      <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
+      
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>德国市场对材质、保温性能实测数据与质保条款的要求通常更高。此判断属经验，本次无本地一手来源支撑，不作结论。</p>
+      <p class="market__comp"><span class="label">竞争：</span>德国侧 4 次检索（retail / competitor / review / de_retail / de_review）返回的全部是聚合站、词典站、中文百科与新闻通稿。没有一条来自德国本地零售平台或本地品牌官网。德国是保温杯品类的发源地之一，本地供给必然存在，但本次检索完全没能触达，因此竞争格局无法判断。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <ul class="facts"><li class="fact fact--weak"><span class="fact__weak-tag">待验证</span>中文百科条目记载，保温杯品牌膳魔师（THERMOS）由莱因霍尔德·伯格等三人于 1904 年在德国柏林创立</li></ul>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>德语关键词 Thermosflasche 被词典站正确识别，说明检索系统懂这个词，但返回的是词典而非商品页——问题在结果排序与来源池，不在关键词</li><li>德国是保温杯品类发源地，本地供给必然存在，本次零命中说明检索通道存在结构性缺陷</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>德国本地零售平台的在售型号与价格带</li><li>德国本地品牌与渠道结构</li><li>德语区对该品类的实际需求规模</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>欧盟食品接触材料法规（EU 10/2011 等）需向官方来源核实</li><li>德国本地零售渠道准入与退货政策需单独确认</li><li>本地品牌认知度高，新品牌进入需更长时间</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（3 条，有效 3 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-1-0" data-grade="B">
+      <div class="ev__head">
+        <span class="grade grade--B">B 中等证据</span>
+        <a class="ev__title" href="https://www.linguee.com/english-german/translation/thermos.html" target="_blank" rel="noopener noreferrer">thermos - German translation – Linguee</a>
+      </div>
+      <p class="ev__site">来源站点：www.linguee.com</p>
+      <p class="ev__snippet">thermos noun — Thermoskanne f (often used) Thermosflasche f Thermoskanne f (often used) Thermosflasche f thermos flask n — Thermoskanne f · Thermosflasche f · Warmhalteflasche f Thermoskanne f · Thermosflasche f · Warmhalteflasche f Thermos bottle n — Thermosflasche f Thermosflasche f thermos cup n </p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>德英词典给出了 Thermosflasche 的对应译法，证明本地语言检索能正确理解品类词</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
+    </li>
+    <li class="ev" id="ev-1-1" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.baike.com/wikiid/4565334785952127244" target="_blank" rel="noopener noreferrer">膳魔师-快懂百科</a>
+      </div>
+      <p class="ev__site">来源站点：www.baike.com</p>
+      <p class="ev__snippet">保温杯生产公司 膳魔师(英文名:THERMOS),是一家位于德国柏林的保温杯生产公司。由杜瓦的合作伙伴莱因霍尔德•伯格和另外两位德国人于1904年创立。 [1] 膳魔师品牌承诺并坚持六保理念,即保温、保冷、保鲜、保健、保安、保证。 [1] 1906年, 美国 人威廉渥克将膳魔师保温瓶引进美国,成立了THERMOS美国膳魔师公司。 [1] 1908年,膳魔师进入日本市场。 [5] 1911年,膳魔师开始机械化制造,商业家庭用保温瓶出现。 [1] 次年,膳魔师推出工人组合商品。 [5] 1929年,膳魔师开始生产用于储存冷冻鱼的真空容器。 [6] 1955年,膳魔师进一步扩张,获得了Hemp an</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>中文百科条目记载膳魔师品牌起源于 1904 年的德国柏林，是该品类的历史源头品牌</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-1-2" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/plp/kinder-thermo-trinkflasche" target="_blank" rel="noopener noreferrer">kinder thermo trinkflasche: Best Kids&#39; Insulated Bottles 2026</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">kinder thermo trinkflasche Results from 250+ products and 170+ suppliers 2026-11-12 Key considerations Unit Price : $10 $20 Quantity : Product attributes: 304 stainless steel Double Wall Vacuum Leak Proof Lid BPA Free Material Wide Mouth Opening Silicone Sleeve Integrated Straw Temperature Retention</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>跨境选品聚合站列出了该品类的在售型号，作为竞争存在的线索</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-11-12（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article>
+    <article class="market" data-country="Japan">
+      <header class="market__head">
+        <h3>日本</h3>
+        <span class="chip">证据充分度：低</span>
+      </header>
+
+      
+      
+    <div class="score">
+      <div class="score__head">
+        <span class="score__name">优先验证匹配分</span>
+        <span class="score__value">56</span>
+      </div>
+      <details class="score__note" open>
+        <summary>优先验证匹配分的算法与边界</summary>
+        <p>该分数仅用于候选市场排序，不代表市场规模、销量或成功概率。由五个维度 1—5 级评分按固定权重换算。</p>
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+        <p class="hint">竞争激烈也可能说明需求成立，关键看是否还有差异化空间。</p>
+      </details>
+      <ul class="dims">
+      <li class="dim">
+        <span class="dim__label">需求线索 <span class="dim__weight">30%</span></span>
+        <span class="dim__level" aria-label="需求线索 3 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">3</span>
+        <span class="dim__calc" aria-hidden="true">6×3=18</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">产品适配 <span class="dim__weight">25%</span></span>
+        <span class="dim__level" aria-label="产品适配 4 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i>
+        </span>
+        <span class="dim__num">4</span>
+        <span class="dim__calc" aria-hidden="true">5×4=20</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">竞争可切入性 <span class="dim__weight">20%</span></span>
+        <span class="dim__level" aria-label="竞争可切入性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">4×2=8</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">进入可行性 <span class="dim__weight">15%</span></span>
+        <span class="dim__level" aria-label="进入可行性 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">3×2=6</span>
+      </li>
+      <li class="dim">
+        <span class="dim__label">证据充分度 <span class="dim__weight">10%</span></span>
+        <span class="dim__level" aria-label="证据充分度 2 级，满分 5 级">
+          <i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i>
+        </span>
+        <span class="dim__num">2</span>
+        <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li></ul>
+    </div>
+      
+    <section class="cov" data-local-sources="0">
+      <header class="cov__head">
+        <h4>证据覆盖度</h4>
+      </header>
+      <div class="cov__grid">
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
+ <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">A/B 级</span></div>
+        <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
+        <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
+        <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">归属不明</span></div>
+      </div>
+      <p class="cov__note">没有可确认的目标国本地来源，本地证据为零</p>
+      <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
+      
+      <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
+      <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
+    </section>
+
+      <p class="market__fit"><span class="label">产品适配：</span>日本市场对轻量化、单手开合与保温时长有明确偏好，象印、虎牌、膳魔师三大本地品牌占据主导。此判断属行业常识，本次无本地一手来源支撑，不作结论。</p>
+      <p class="market__comp"><span class="label">竞争：</span>日本侧 5 次检索（retail / competitor / review / jp_retail / jp_review）返回的是中国 B2B 平台、南非零售站 Makro、美国闪购站 Woot 与聚合站。没有一条来自日本本地零售平台（如乐天日本、亚马逊日本、Yahoo 购物）。日本是保温杯消费大国，本地供给必然存在，本次完全未触达。</p>
+
+      <section class="conclusions">
+        <div class="conclusion conclusion--facts">
+          <h4>来源事实</h4>
+          <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
+          <ul class="facts"><li class="fact fact--weak"><span class="fact__weak-tag">待验证</span>B2B 批发平台列出了真空保温瓶的具体规格（约 96×89×147mm、容量 0.35L）与约 10 天的交期</li></ul>
+        </div>
+        <div class="conclusion conclusion--inferences">
+          <h4>AI 推断</h4>
+          <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
+          <ul class="inferences"><li>日语检索返回了南非 makro.co.za 与美国 woot.com，说明检索系统对「日本」这一市场限定几乎没有生效</li><li>日本是保温杯消费与制造强国，本次零本地命中进一步印证通道问题而非品类问题</li></ul>
+        </div>
+        <div class="conclusion conclusion--unknowns">
+          <h4>待验证</h4>
+          <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
+          <ul class="unknowns"><li>日本本地零售平台的在售型号与价格带</li><li>三大本地品牌的价格带与产品线布局</li><li>当地主流渠道的佣金与账期</li></ul>
+        </div>
+      </section>
+
+      <section class="risks">
+        <h4>风险与未知项</h4>
+        <ul class="risks__list"><li>日本本地三大品牌（象印/虎牌/膳魔师）市场地位稳固，新品牌切入难度大</li><li>PSE 等电气类认证不适用，但食品接触材料需符合食品卫生法</li><li>本地渠道以百货与专门店为主，账期与佣金需单独确认</li></ul>
+        <p class="hint">涉及关税、认证、食品接触材料等要求，请以目标市场官方来源为准，本报告不构成合规结论。</p>
+      </section>
+
+      <section class="evidence">
+        <h4>来源证据（3 条，有效 3 条）</h4>
+        <ol class="ev__list">
+    <li class="ev" id="ev-2-0" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.superdelivery.com/en/r/pd_p/15510731" target="_blank" rel="noopener noreferrer">Water Bottle Vacuum Insulated Double-Walled Green | Import Japanese products at wholesale prices - SUPER DELIVERY</a>
+      </div>
+      <p class="ev__site">来源站点：www.superdelivery.com</p>
+      <p class="ev__snippet">About 10 days About the product Product size: (approx.) W 96 x D 89 x H 147mm, Capacity: 0.35L Product weight: (approx.) 260g Country of manufacture: China Material / component: Inside of main body: Stainless steel, Outside of main body: Stainless steel (acrylic resin coating), Drinking stopper*Flap</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>B2B 批发平台列出了真空保温瓶的规格与交期，说明该品类存在成规模的供货渠道</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-04-10（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-2-1" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.made-in-china.com/video-channel/customwaterbottle_CFhfspbHkOGD_Promotion-Premium-Double-Wall-Insulated-Water-Bottle-for-Gym-with-Dual-Drinking-Lid.html" target="_blank" rel="noopener noreferrer">Bulk-buy Promotion Premium Double Wall Insulated Water Bottle for Gym with Dual Drinking Lid price comparison</a>
+      </div>
+      <p class="ev__site">来源站点：www.made-in-china.com</p>
+      <p class="ev__snippet">About this Item Price Min. Order Reference FOB Price 100 Pieces US$3.46 / Piece Sepcifications Applicable User Unisex Capacity 600ml, 900ml Color Multicolor Insulation Time 12 Hours Usage In-Car, Indoor, Office, Outdoor, Travel Transport Package White Box / Color Box Specification vacuum insulated b</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>B2B 平台列出了双层真空保温瓶的 FOB 报价，可用于判断采购成本区间</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li>
+    <li class="ev" id="ev-2-2" data-grade="C">
+      <div class="ev__head">
+        <span class="grade grade--C">C 用户声音</span>
+        <a class="ev__title" href="https://www.accio.com/plp/aquaflask" target="_blank" rel="noopener noreferrer">Aquaflask: Premium Insulated Water Bottles for All</a>
+      </div>
+      <p class="ev__site">来源站点：www.accio.com</p>
+      <p class="ev__snippet">Results from 46000+ products and 12000+ suppliers 2026-11-18 Key considerations Unit Price : $0.1 $100 + Select by: Best Selling MOQ &lt; 5 5+ Years Supplier Exp. Verified Supplier Manufacturer Only Apply All products 1/1 Matches all Best Products 600ml Stainless Steel Vacuum Flask Customized Color Log</p>
+      <p class="ev__supports"><span class="label">支持的结论：</span>跨境选品聚合站列出了该品类的在售型号，作为竞争存在的线索</p>
+      <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span><details class="ev__indexed">
+           <summary>查看索引时间</summary>
+           <p>索引时间 2026-11-18（索引时间，非发布日期）</p>
+         </details></p>
+      <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
+    </li></ol>
+      </section>
+    </article></section>
+      
+    <section class="notrec">
+      <h3>为什么不推荐其他市场</h3>
+      <ul><li><strong>Germany</strong>：5 次检索全部落在词典站、中文百科、聚合站与新闻通稿，零本地零售来源；德国是该品类发源地，零命中说明通道失效</li><li><strong>Japan</strong>：5 次检索返回南非与美国零售站，日本本地来源为零；日语市场限定几乎未生效</li></ul>
+    </section>
+      
+    <section class="plan">
+      <h3>7 日低成本验证计划</h3>
+      <ol class="steps">
+      <li class="step" data-day="1">
+        <span class="step__day">第 1 天</span>
+        <span class="step__task">改用站点定向方式重做日本检索：直接检索 rakuten.co.jp、amazon.co.jp 站内页面，绕开当前通道</span>
+        <span class="step__output"><span class="label">产出物：</span>日本本地来源清单</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="2">
+        <span class="step__day">第 2 天</span>
+        <span class="step__task">同样方式补德国本地来源：otto.de、amazon.de、本地品牌官网</span>
+        <span class="step__output"><span class="label">产出物：</span>德国本地来源清单</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="3">
+        <span class="step__day">第 3 天</span>
+        <span class="step__task">向官方来源核实食品接触不锈钢的合规要求（FDA / EU 10/2011 / 日本食品卫生法）</span>
+        <span class="step__output"><span class="label">产出物：</span>三国合规待办清单与官方链接</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="4">
+        <span class="step__day">第 4 天</span>
+        <span class="step__task">在拿到本地来源后，重新评估三国竞争格局与价格带</span>
+        <span class="step__output"><span class="label">产出物：</span>修订后的市场评估</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="5">
+        <span class="step__day">第 5 天</span>
+        <span class="step__task">按差评关键词改写英文与日文标题及三条卖点</span>
+        <span class="step__output"><span class="label">产出物：</span>两语文案各两版</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li>
+      <li class="step" data-day="6">
+        <span class="step__day">第 6 天</span>
+        <span class="step__task">用小额预算做一次投放测试，观察点击率与加购率</span>
+        <span class="step__output"><span class="label">产出物：</span>投放测试数据表</span>
+        <span class="step__cost"><span class="label">预计成本：</span>中</span>
+      </li>
+      <li class="step" data-day="7">
+        <span class="step__day">第 7 天</span>
+        <span class="step__task">汇总数据，决定继续投入、调整定价还是更换首站市场</span>
+        <span class="step__output"><span class="label">产出物：</span>首站验证结论</span>
+        <span class="step__cost"><span class="label">预计成本：</span>零成本</span>
+      </li></ol>
+      
+      <section class="localized">
+        <h4>目标市场文案建议</h4>
+        <p><span class="label">语言：</span>English</p>
+        <p><span class="label">标题：</span>Insulated Water Bottle — Keeps Cold 24h, Hot 12h, Leak-Proof</p>
+        <p class="label">卖点：</p>
+        <ul class="localized__points"><li>Double-wall vacuum insulation, no condensation on the outside</li><li>One-hand flip lid, fits standard car cup holders</li><li>Dishwasher-safe wide mouth, easy to clean and add ice</li></ul>
+      </section>
+      <div class="plan__actions">
+        <button type="button" data-action="copy-plan">复制计划</button>
+        <button type="button" data-action="regenerate" disabled title="该功能需后端接口支持，当前版本暂未开放">重新生成文案</button>
+      </div>
+    </section>
+      <footer class="report__foot"><p>本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。</p></footer>
+    </main>
+    </section></body></html>

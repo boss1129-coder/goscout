@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoScout · 现场检索</title>
+<style>
+  :root{--ink:#141a20;--muted:#667085;--line:#e4e8ec;--bg:#f7f8f7;--card:#fff;
+  --a:#0f6b4f;--a-deep:#0a4d39;--a-soft:#e8f3ee;--a-line:#cfe4da;--warn:#8a3b12;--warn-soft:#fdf0e8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  h1{font-size:28px;margin:0 0 8px;letter-spacing:-.02em}
+  h3{font-size:17px;margin:0}
+  a{color:#0b4f8a}
+  .wrap{max-width:900px;margin:0 auto;padding:40px 24px 64px}
+  .lead{color:var(--muted);margin:0 0 6px}
+  .lead-sm{font-size:13px;color:var(--muted);margin:0 0 24px}
+  .notice{background:var(--a-soft);border:1px solid var(--a-line);border-radius:12px;
+  padding:14px 16px;font-size:13px;color:#1a4d3c;margin:0 0 24px;line-height:1.7}
+  .notice strong{display:block;margin-bottom:6px}
+  .bar{display:flex;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+  .bar input{flex:1;min-width:220px;font:inherit;padding:11px 14px;border:1px solid #d0d5dd;
+  border-radius:8px;background:#fff}
+  .bar input:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px var(--a-soft)}
+  .bar button,.quick button{font:inherit;font-size:14px;font-weight:600;padding:11px 22px;
+  border-radius:8px;border:1px solid var(--a);background:var(--a);color:#fff;cursor:pointer}
+  .bar button:hover{background:var(--a-deep)}
+  .bar button:disabled{opacity:.55;cursor:not-allowed}
+  .quick{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px}
+  .quick button{font-size:12px;font-weight:500;padding:6px 12px;background:#fff;color:var(--a);
+  border-color:var(--a-line)}
+  .quick button:hover{background:var(--a-soft)}
+  .status{font-size:13px;color:var(--muted);margin:0 0 18px;min-height:20px}
+  .status.err{color:var(--warn)}
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 22px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center}
+  .stat b{display:block;font-size:24px;color:var(--a-deep);font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:var(--muted)}
+  .ev{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .item__head{display:flex;gap:8px;align-items:flex-start}
+  .grade{flex:none;font-size:11px;border-radius:4px;padding:2px 7px;font-weight:700;
+  background:#e9eef7;color:#2b4a7d}
+  .item__title{color:#0b4f8a;text-decoration:none;font-weight:600}
+  .item__title:hover{text-decoration:underline}
+  .item p{margin:5px 0;font-size:13px}
+  .item__meta{font-size:12px;color:var(--muted)}
+  .foot{border-top:1px solid var(--line);margin-top:36px;padding-top:16px;font-size:12px;color:var(--muted)}
+  @media(max-width:640px){.wrap{padding:28px 16px 48px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>现场检索</h1>
+  <p class="lead">用知乎开放平台的「全网搜索」真实检索，结果实时返回、每条可点开原文。</p>
+  <p class="lead-sm">这不是演示数据——每一次搜索都会真实调用接口并消耗额度。</p>
+
+  <div class="notice">
+    <strong>这是什么</strong>
+    GoScout 的分析流程需要「先找证据，再判断」。这一页把第一步单独拎出来，让评委亲手试：
+    输入一个产品相关的关键词，看真实的公开检索能返回什么。
+    你会看到大量聚合站和营销稿——这正是我们把「本地来源为零」做成可见面板的原因。
+  </div>
+
+  <form class="bar" id="form">
+    <input id="q" type="text" placeholder="例如：portable espresso maker Germany market" autocomplete="off" />
+    <button type="submit" id="go">真实检索</button>
+  </form>
+
+  <div class="quick">
+    <button type="button" data-q="portable espresso maker United States price">美国 · 便携咖啡机</button>
+    <button type="button" data-q="portable espresso maker Germany price">德国 · 便携咖啡机</button>
+    <button type="button" data-q="pet water fountain Japan market">日本 · 宠物饮水机</button>
+    <button type="button" data-q="vacuum insulated bottle Germany retail price">德国 · 保温杯</button>
+  </div>
+
+  <p class="status" id="status"></p>
+  <div class="summary" id="summary"></div>
+  <ol class="ev" id="list"></ol>
+
+  <div class="foot">
+    <p>接口：知乎开放平台 · 全网搜索（<code>/api/v1/content/global_search</code>）　
+    本页仅展示检索原始结果，不做任何推测性分析，不含任何编造数字。</p>
+    <p>每次检索真实消耗 1 次额度；结果缓存 10 分钟，同一关键词重复查询不再消耗。</p>
+  </div>
+</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+async function run(query) {
+  const status = $('status');
+  const go = $('go');
+  status.className = 'status';
+  status.textContent = '正在调用知乎全网搜索…';
+  go.disabled = true;
+  $('summary').innerHTML = '';
+  $('list').innerHTML = '';
+
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&count=10`);
+    const body = await res.json();
+    if (!res.ok || body.ok === false) {
+      throw new Error(body.message || body.error || `HTTP ${res.status}`);
+    }
+    if (!body.items?.length) {
+      status.textContent = '接口返回 0 条结果。换一个关键词再试，或确认该主题在公开索引中是否有内容。';
+      return;
+    }
+
+    const agg = body.items.filter((i) => /accio\./i.test(i.site)).length;
+    const localHint = body.items.filter((i) => /\.(de|jp|co\.jp|us)$/i.test(i.site)).length;
+    $('summary').innerHTML = `
+      <div class="stat"><b>${body.items.length}</b><span>真实返回条数</span></div>
+      <div class="stat"><b>${agg}</b><span>聚合站条数</span></div>
+      <div class="stat"><b>${Math.round((agg / body.items.length) * 100)}%</b><span>聚合站占比</span></div>
+      <div class="stat"><b>${localHint}</b><span>疑似本地站点</span></div>`;
+
+    $('list').innerHTML = body.items.map((it) => `
+      <li class="item">
+        <div class="item__head">
+          <span class="grade">权威度 ${esc(it.authority)}</span>
+          <a class="item__title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
+        </div>
+        <p class="item__meta">来源站点：${esc(it.site)}${it.date ? '　采集日期：' + esc(it.date) : '　日期未知'}</p>
+        <p>${esc(it.snippet)}</p>
+      </li>`).join('');
+
+    status.textContent = `检索完成 · 关键词「${query}」`;
+  } catch (err) {
+    const msg = String(err.message || err);
+    status.className = 'status err';
+    if (/HTTP 404|Unexpected token|is not valid JSON|Failed to fetch/i.test(msg)) {
+      // 静态托管下没有 /api/search，给出可执行的替代路径而不是干瞪眼
+      status.innerHTML = '当前部署是纯静态模式，未启用实时检索代理。' +
+        '可以查看 <a href="preview/api-evidence.html">2026-12-05 的真实 API 调用记录</a>' +
+        '（30 条，链接可点），那是同一接口的真实返回。';
+    } else if (/SECRET_NOT_CONFIGURED/.test(msg)) {
+      status.textContent = '检索失败：服务端未配置 Access Secret。请在部署环境变量中填写后重试。';
+    } else if (/RATE_LIMITED/.test(msg)) {
+      status.textContent = '请求过于频繁，请等一分钟再试。';
+    } else {
+      status.textContent = `检索失败：${msg}`;
+    }
+  } finally {
+    go.disabled = false;
+  }
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (q) run(q);
+});
+const autoQ = new URLSearchParams(location.search).get('q');
+if (autoQ) { document.getElementById('q').value = autoQ; run(autoQ); }
+
+document.querySelectorAll('.quick button').forEach((b) => {
+  b.addEventListener('click', () => {
+    $('q').value = b.dataset.q;
+    run(b.dataset.q);
+  });
+});
+</script>
+</body>
+</html>

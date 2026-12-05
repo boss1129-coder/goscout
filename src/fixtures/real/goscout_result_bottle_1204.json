@@ -1,0 +1,375 @@
+{
+  "data_mode": "real",
+  "data_source": "live_official_search",
+  "generated_at": "2026-12-04T20:23:54.100866+08:00",
+  "job_id": "live-bottle-1204",
+  "status": {
+    "stage": "done",
+    "step": 6,
+    "total_steps": 6,
+    "detail": "已完成 13 次检索，策展 9 条证据",
+    "ok": true,
+    "error_code": null,
+    "message": "",
+    "retryable": false
+  },
+  "product": {
+    "name": "不锈钢真空保温杯",
+    "description": "304/316 不锈钢双层真空，500ml，旋盖防漏，可选弹跳吸管款",
+    "price": "89 CNY",
+    "category": "日用/户外饮水器具",
+    "considered_markets": [
+      "United States",
+      "Germany",
+      "Japan"
+    ],
+    "missing_info": [
+      "各国对食品接触不锈钢的迁移限值要求",
+      "单件净重、包装尺寸与海运成本",
+      "可承受的首批备货量与资金上限"
+    ]
+  },
+  "markets": [
+    {
+      "country": "United States",
+      "country_zh": "美国",
+      "score": 59,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 4,
+        "competition_entry": 2,
+        "feasibility": 3,
+        "evidence_sufficiency": 2
+      },
+      "demand_signals": [
+        "美国侧检索返回了市场研究机构关于可重复使用水瓶的规模报告，说明该品类被当作独立市场跟踪"
+      ],
+      "competition": "本次美国侧 3 次检索（retail / competitor / review）返回的全部是跨境选品聚合站与市场研究通稿站，没有一条来自美国零售平台。因此美国的竞争格局无法判断，只能确认该品类在美国是被市场研究机构跟踪的成熟品类。",
+      "product_fit": "不锈钢真空保温杯是全球标准化产品，规格语言通用，美国市场不存在理解障碍。但这一判断基于常识而非本次检索所得，不作为结论。",
+      "entry_risks": [
+        "美国零售平台该类目品牌集中度高，新进入者需明确差异化",
+        "食品接触不锈钢的 FDA 合规要求需向官方来源核实",
+        "跨境运费对低价位商品利润压缩明显"
+      ],
+      "evidence_strength": "低",
+      "insufficient_evidence": true,
+      "evidence": [
+        {
+          "title": "Aquaflask: Premium Insulated Water Bottles for All",
+          "url": "https://www.accio.com/plp/aquaflask",
+          "site": "www.accio.com",
+          "snippet": "Results from 46000+ products and 12000+ suppliers 2026-11-18 Key considerations Unit Price : $0.1 $100 + Select by: Best Selling MOQ < 5 5+ Years Supplier Exp. Verified Supplier Manufacturer Only Apply All products 1/1 Matches all Best Products 600ml Stainless Steel Vacuum Flask Customized Color Log",
+          "date": "",
+          "grade": "C",
+          "supports": "跨境选品聚合站列出了该品类在美国市场的在售型号与报价区间，可作竞争密度的线索",
+          "indexed_at": "2026-11-18",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "Reusable Water Bottles Market Size & Outlook, 2026-2035",
+          "url": "https://www.businessresearchinsights.com/market-reports/reusable-water-bottles-market-121468",
+          "site": "www.businessresearchinsights.com",
+          "snippet": "Download Free Sample to learn more about this report REUSABLE WATER BOTTLES MARKET OVERVIEW The reusable water bottles market, valued at USD 10.37 Billion in 2026 and ultimately hitting USD 18.29 Billion by 2035 at a steady CAGR of 6.4% from 2026 to 2035. The reusable water bottle market has seen a ",
+          "date": "",
+          "grade": "C",
+          "supports": "市场研究机构发布了可重复使用水瓶的市场规模报告，但正文数字无法核实",
+          "indexed_at": "2026-04-09",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "Hot Selling Thermos Self-Cleaning LED UV Water Bottles",
+          "url": "https://www.accio.com/business/hot-selling-thermos-self-cleaning-led-uv-water-bottles",
+          "site": "www.accio.com",
+          "snippet": "Research Scope and Market Assumptions The research focuses on the global and United States markets for self-cleaning water bottles, specifically those utilizing LED UV-C sterilization technology. The timeframe for this analysis covers current market momentum (2024–2025) and extends through the forec",
+          "date": "",
+          "grade": "C",
+          "supports": "跨境选品聚合站列出了该品类在美国市场的热销型号，作为竞争存在的线索",
+          "indexed_at": "2026-11-22",
+          "authority_level": 2,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 3,
+        "valid_sources": 3,
+        "grade_a": 0,
+        "grade_ab": 0,
+        "local_sources": 0,
+        "foreign_sources": 0,
+        "unknown_scope": 3,
+        "has_facts": false,
+        "coverage_note": "没有可确认的目标国本地来源，本地证据为零"
+      },
+      "facts": [],
+      "inferences": [
+        "美国侧三次检索全部落在聚合站与研究通稿站，说明该品类的英文检索通道已被 B2B 内容占据",
+        "市场研究通稿里的规模数字无法核实，按红线不得引用"
+      ],
+      "unknowns": [
+        "美国主流零售平台的实际在售价与销量排名",
+        "该品类在美国的品牌集中度",
+        "FDA 食品接触材料的具体合规路径"
+      ]
+    },
+    {
+      "country": "Germany",
+      "country_zh": "德国",
+      "score": 58,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 4,
+        "competition_entry": 2,
+        "feasibility": 2,
+        "evidence_sufficiency": 3
+      },
+      "demand_signals": [
+        "德语检索能正确理解 Thermosflasche 这一品类词，说明关键词本身没有错"
+      ],
+      "competition": "德国侧 4 次检索（retail / competitor / review / de_retail / de_review）返回的全部是聚合站、词典站、中文百科与新闻通稿。没有一条来自德国本地零售平台或本地品牌官网。德国是保温杯品类的发源地之一，本地供给必然存在，但本次检索完全没能触达，因此竞争格局无法判断。",
+      "product_fit": "德国市场对材质、保温性能实测数据与质保条款的要求通常更高。此判断属经验，本次无本地一手来源支撑，不作结论。",
+      "entry_risks": [
+        "欧盟食品接触材料法规（EU 10/2011 等）需向官方来源核实",
+        "德国本地零售渠道准入与退货政策需单独确认",
+        "本地品牌认知度高，新品牌进入需更长时间"
+      ],
+      "evidence_strength": "中",
+      "insufficient_evidence": false,
+      "evidence": [
+        {
+          "title": "thermos - German translation – Linguee",
+          "url": "https://www.linguee.com/english-german/translation/thermos.html",
+          "site": "www.linguee.com",
+          "snippet": "thermos noun — Thermoskanne f (often used) Thermosflasche f Thermoskanne f (often used) Thermosflasche f thermos flask n — Thermoskanne f · Thermosflasche f · Warmhalteflasche f Thermoskanne f · Thermosflasche f · Warmhalteflasche f Thermos bottle n — Thermosflasche f Thermosflasche f thermos cup n ",
+          "date": "",
+          "grade": "B",
+          "supports": "德英词典给出了 Thermosflasche 的对应译法，证明本地语言检索能正确理解品类词",
+          "authority_level": 2,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "膳魔师-快懂百科",
+          "url": "https://www.baike.com/wikiid/4565334785952127244",
+          "site": "www.baike.com",
+          "snippet": "保温杯生产公司 膳魔师(英文名:THERMOS),是一家位于德国柏林的保温杯生产公司。由杜瓦的合作伙伴莱因霍尔德•伯格和另外两位德国人于1904年创立。 [1] 膳魔师品牌承诺并坚持六保理念,即保温、保冷、保鲜、保健、保安、保证。 [1] 1906年, 美国 人威廉渥克将膳魔师保温瓶引进美国,成立了THERMOS美国膳魔师公司。 [1] 1908年,膳魔师进入日本市场。 [5] 1911年,膳魔师开始机械化制造,商业家庭用保温瓶出现。 [1] 次年,膳魔师推出工人组合商品。 [5] 1929年,膳魔师开始生产用于储存冷冻鱼的真空容器。 [6] 1955年,膳魔师进一步扩张,获得了Hemp an",
+          "date": "",
+          "grade": "C",
+          "supports": "中文百科条目记载膳魔师品牌起源于 1904 年的德国柏林，是该品类的历史源头品牌",
+          "authority_level": 4,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "kinder thermo trinkflasche: Best Kids' Insulated Bottles 2026",
+          "url": "https://www.accio.com/plp/kinder-thermo-trinkflasche",
+          "site": "www.accio.com",
+          "snippet": "kinder thermo trinkflasche Results from 250+ products and 170+ suppliers 2026-11-12 Key considerations Unit Price : $10 $20 Quantity : Product attributes: 304 stainless steel Double Wall Vacuum Leak Proof Lid BPA Free Material Wide Mouth Opening Silicone Sleeve Integrated Straw Temperature Retention",
+          "date": "",
+          "grade": "C",
+          "supports": "跨境选品聚合站列出了该品类的在售型号，作为竞争存在的线索",
+          "indexed_at": "2026-11-12",
+          "authority_level": 2,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 3,
+        "valid_sources": 3,
+        "grade_a": 0,
+        "grade_ab": 1,
+        "local_sources": 0,
+        "foreign_sources": 0,
+        "unknown_scope": 3,
+        "has_facts": true,
+        "coverage_note": "没有可确认的目标国本地来源，本地证据为零"
+      },
+      "facts": [
+        {
+          "text": "中文百科条目记载，保温杯品牌膳魔师（THERMOS）由莱因霍尔德·伯格等三人于 1904 年在德国柏林创立",
+          "evidence_index": [
+            1
+          ]
+        }
+      ],
+      "inferences": [
+        "德语关键词 Thermosflasche 被词典站正确识别，说明检索系统懂这个词，但返回的是词典而非商品页——问题在结果排序与来源池，不在关键词",
+        "德国是保温杯品类发源地，本地供给必然存在，本次零命中说明检索通道存在结构性缺陷"
+      ],
+      "unknowns": [
+        "德国本地零售平台的在售型号与价格带",
+        "德国本地品牌与渠道结构",
+        "德语区对该品类的实际需求规模"
+      ]
+    },
+    {
+      "country": "Japan",
+      "country_zh": "日本",
+      "score": 56,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 4,
+        "competition_entry": 2,
+        "feasibility": 2,
+        "evidence_sufficiency": 2
+      },
+      "demand_signals": [
+        "B2B 批发平台有该品类的规格化供货记录，说明存在稳定的采购需求"
+      ],
+      "competition": "日本侧 5 次检索（retail / competitor / review / jp_retail / jp_review）返回的是中国 B2B 平台、南非零售站 Makro、美国闪购站 Woot 与聚合站。没有一条来自日本本地零售平台（如乐天日本、亚马逊日本、Yahoo 购物）。日本是保温杯消费大国，本地供给必然存在，本次完全未触达。",
+      "product_fit": "日本市场对轻量化、单手开合与保温时长有明确偏好，象印、虎牌、膳魔师三大本地品牌占据主导。此判断属行业常识，本次无本地一手来源支撑，不作结论。",
+      "entry_risks": [
+        "日本本地三大品牌（象印/虎牌/膳魔师）市场地位稳固，新品牌切入难度大",
+        "PSE 等电气类认证不适用，但食品接触材料需符合食品卫生法",
+        "本地渠道以百货与专门店为主，账期与佣金需单独确认"
+      ],
+      "evidence_strength": "低",
+      "insufficient_evidence": false,
+      "evidence": [
+        {
+          "title": "Water Bottle Vacuum Insulated Double-Walled Green | Import Japanese products at wholesale prices - SUPER DELIVERY",
+          "url": "https://www.superdelivery.com/en/r/pd_p/15510731",
+          "site": "www.superdelivery.com",
+          "snippet": "About 10 days About the product Product size: (approx.) W 96 x D 89 x H 147mm, Capacity: 0.35L Product weight: (approx.) 260g Country of manufacture: China Material / component: Inside of main body: Stainless steel, Outside of main body: Stainless steel (acrylic resin coating), Drinking stopper*Flap",
+          "date": "",
+          "grade": "C",
+          "supports": "B2B 批发平台列出了真空保温瓶的规格与交期，说明该品类存在成规模的供货渠道",
+          "indexed_at": "2026-04-10",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "Bulk-buy Promotion Premium Double Wall Insulated Water Bottle for Gym with Dual Drinking Lid price comparison",
+          "url": "https://www.made-in-china.com/video-channel/customwaterbottle_CFhfspbHkOGD_Promotion-Premium-Double-Wall-Insulated-Water-Bottle-for-Gym-with-Dual-Drinking-Lid.html",
+          "site": "www.made-in-china.com",
+          "snippet": "About this Item Price Min. Order Reference FOB Price 100 Pieces US$3.46 / Piece Sepcifications Applicable User Unisex Capacity 600ml, 900ml Color Multicolor Insulation Time 12 Hours Usage In-Car, Indoor, Office, Outdoor, Travel Transport Package White Box / Color Box Specification vacuum insulated b",
+          "date": "",
+          "grade": "C",
+          "supports": "B2B 平台列出了双层真空保温瓶的 FOB 报价，可用于判断采购成本区间",
+          "authority_level": 2,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "Aquaflask: Premium Insulated Water Bottles for All",
+          "url": "https://www.accio.com/plp/aquaflask",
+          "site": "www.accio.com",
+          "snippet": "Results from 46000+ products and 12000+ suppliers 2026-11-18 Key considerations Unit Price : $0.1 $100 + Select by: Best Selling MOQ < 5 5+ Years Supplier Exp. Verified Supplier Manufacturer Only Apply All products 1/1 Matches all Best Products 600ml Stainless Steel Vacuum Flask Customized Color Log",
+          "date": "",
+          "grade": "C",
+          "supports": "跨境选品聚合站列出了该品类的在售型号，作为竞争存在的线索",
+          "indexed_at": "2026-11-18",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 3,
+        "valid_sources": 3,
+        "grade_a": 0,
+        "grade_ab": 0,
+        "local_sources": 0,
+        "foreign_sources": 0,
+        "unknown_scope": 3,
+        "has_facts": true,
+        "coverage_note": "没有可确认的目标国本地来源，本地证据为零"
+      },
+      "facts": [
+        {
+          "text": "B2B 批发平台列出了真空保温瓶的具体规格（约 96×89×147mm、容量 0.35L）与约 10 天的交期",
+          "evidence_index": [
+            0
+          ]
+        }
+      ],
+      "inferences": [
+        "日语检索返回了南非 makro.co.za 与美国 woot.com，说明检索系统对「日本」这一市场限定几乎没有生效",
+        "日本是保温杯消费与制造强国，本次零本地命中进一步印证通道问题而非品类问题"
+      ],
+      "unknowns": [
+        "日本本地零售平台的在售型号与价格带",
+        "三大本地品牌的价格带与产品线布局",
+        "当地主流渠道的佣金与账期"
+      ]
+    }
+  ],
+  "recommendation": {
+    "country": "United States",
+    "reason": "三个市场本次都没有取得本地一手来源，严格说都不具备推荐条件。相对而言美国侧拿到了市场研究机构对该品类的独立跟踪报告，说明品类成熟度可被外部验证；德国与日本侧连这个都没有。置信度只能给「低」。这个结论本身应被视为「检索通道不足以支撑选品决策」的证据，而不是「美国市场更好」的证据。",
+    "confidence": "低",
+    "not_recommended": [
+      {
+        "country": "Germany",
+        "reason": "5 次检索全部落在词典站、中文百科、聚合站与新闻通稿，零本地零售来源；德国是该品类发源地，零命中说明通道失效"
+      },
+      {
+        "country": "Japan",
+        "reason": "5 次检索返回南非与美国零售站，日本本地来源为零；日语市场限定几乎未生效"
+      }
+    ]
+  },
+  "action_plan": [
+    {
+      "day": 1,
+      "task": "改用站点定向方式重做日本检索：直接检索 rakuten.co.jp、amazon.co.jp 站内页面，绕开当前通道",
+      "output": "日本本地来源清单",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 2,
+      "task": "同样方式补德国本地来源：otto.de、amazon.de、本地品牌官网",
+      "output": "德国本地来源清单",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 3,
+      "task": "向官方来源核实食品接触不锈钢的合规要求（FDA / EU 10/2011 / 日本食品卫生法）",
+      "output": "三国合规待办清单与官方链接",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 4,
+      "task": "在拿到本地来源后，重新评估三国竞争格局与价格带",
+      "output": "修订后的市场评估",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 5,
+      "task": "按差评关键词改写英文与日文标题及三条卖点",
+      "output": "两语文案各两版",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 6,
+      "task": "用小额预算做一次投放测试，观察点击率与加购率",
+      "output": "投放测试数据表",
+      "cost_hint": "中"
+    },
+    {
+      "day": 7,
+      "task": "汇总数据，决定继续投入、调整定价还是更换首站市场",
+      "output": "首站验证结论",
+      "cost_hint": "零成本"
+    }
+  ],
+  "localized_copy": {
+    "language": "English",
+    "title": "Insulated Water Bottle — Keeps Cold 24h, Hot 12h, Leak-Proof",
+    "selling_points": [
+      "Double-wall vacuum insulation, no condensation on the outside",
+      "One-hand flip lid, fits standard car cup holders",
+      "Dishwasher-safe wide mouth, easy to clean and add ice"
+    ]
+  },
+  "disclaimer": "本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。"
+}

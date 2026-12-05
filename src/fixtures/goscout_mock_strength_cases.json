@@ -1,0 +1,215 @@
+{
+  "_purpose": "evidence_strength 四态专用样例，供 C 验证角标与『资料不足』提示的四种表现。每态一个市场，独立成数组使用，不要拼进 goscout_mock_result.json。按 v1.3 规则生成，值已自检。",
+  "data_source": "builtin_mock",
+  "mock_source": "goscout_mock_strength_cases.json@v1.3",
+  "markets": [
+    {
+      "country": "CaseHigh",
+      "country_zh": "覆盖-高",
+      "score": 64,
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 3,
+        "feasibility": 3,
+        "evidence_sufficiency": 5
+      },
+      "evidence": [
+        {
+          "title": "覆盖-高 一手页面 1",
+          "url": "https://example.com/CaseHigh/a0",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "A",
+          "authority_level": 1,
+          "supports": "A 级"
+        },
+        {
+          "title": "覆盖-高 一手页面 2",
+          "url": "https://example.com/CaseHigh/a1",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "A",
+          "authority_level": 1,
+          "supports": "A 级"
+        },
+        {
+          "title": "覆盖-高 行业媒体 1",
+          "url": "https://example.com/CaseHigh/b0",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "B",
+          "authority_level": 2,
+          "supports": "B 级"
+        }
+      ],
+      "evidence_strength": "高",
+      "insufficient_evidence": false,
+      "facts": [],
+      "inferences": [],
+      "unknowns": [],
+      "entry_risks": []
+    },
+    {
+      "country": "CaseMid",
+      "country_zh": "覆盖-中",
+      "score": 60,
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 3,
+        "feasibility": 3,
+        "evidence_sufficiency": 3
+      },
+      "evidence": [
+        {
+          "title": "覆盖-中 一手页面 1",
+          "url": "https://example.com/CaseMid/a0",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "A",
+          "authority_level": 1,
+          "supports": "A 级"
+        },
+        {
+          "title": "覆盖-中 行业媒体 1",
+          "url": "https://example.com/CaseMid/b0",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "B",
+          "authority_level": 2,
+          "supports": "B 级"
+        },
+        {
+          "title": "覆盖-中 论坛帖 1",
+          "url": "https://example.com/CaseMid/c0",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "C",
+          "supports": "C 级"
+        }
+      ],
+      "evidence_strength": "中",
+      "insufficient_evidence": false,
+      "facts": [],
+      "inferences": [],
+      "unknowns": [],
+      "entry_risks": []
+    },
+    {
+      "country": "CaseLow",
+      "country_zh": "覆盖-低",
+      "score": 58,
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 3,
+        "feasibility": 3,
+        "evidence_sufficiency": 2
+      },
+      "evidence": [
+        {
+          "title": "覆盖-低 论坛帖 1",
+          "url": "https://example.com/CaseLow/c0",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "C",
+          "supports": "C 级"
+        },
+        {
+          "title": "覆盖-低 论坛帖 2",
+          "url": "https://example.com/CaseLow/c1",
+          "site": "example.com",
+          "snippet": "占位",
+          "date": "",
+          "grade": "C",
+          "supports": "C 级"
+        }
+      ],
+      "evidence_strength": "低",
+      "insufficient_evidence": false,
+      "facts": [],
+      "inferences": [],
+      "unknowns": [],
+      "entry_risks": []
+    },
+    {
+      "country": "CaseInsuf",
+      "country_zh": "覆盖-不足",
+      "score": 56,
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 3,
+        "feasibility": 3,
+        "evidence_sufficiency": 1
+      },
+      "evidence": [
+        {
+          "title": "覆盖-不足 性质不明页 1",
+          "url": "",
+          "site": "",
+          "snippet": "占位",
+          "date": "",
+          "grade": "未知",
+          "supports": "未知"
+        },
+        {
+          "title": "覆盖-不足 性质不明页 2",
+          "url": "",
+          "site": "",
+          "snippet": "占位",
+          "date": "",
+          "grade": "未知",
+          "supports": "未知"
+        }
+      ],
+      "evidence_strength": "不足",
+      "insufficient_evidence": true,
+      "facts": [],
+      "inferences": [],
+      "unknowns": [],
+      "entry_risks": []
+    }
+  ],
+  "data_mode": "mock",
+  "generated_at": "2026-12-03T21:30:00+08:00",
+  "job_id": "mock-job-strength",
+  "status": {
+    "stage": "done",
+    "step": 6,
+    "total_steps": 6,
+    "detail": "",
+    "ok": true,
+    "error_code": null,
+    "message": "",
+    "retryable": false
+  },
+  "product": {
+    "name": "便携式咖啡器具",
+    "description": "四态测试用",
+    "price": "199 CNY",
+    "category": "",
+    "considered_markets": [],
+    "missing_info": []
+  },
+  "recommendation": {
+    "country": "CaseHigh",
+    "reason": "仅用于覆盖测试，不构成推荐",
+    "confidence": "低"
+  },
+  "action_plan": [
+    {
+      "day": 1,
+      "task": "覆盖测试占位任务",
+      "output": "占位产出"
+    }
+  ]
+}

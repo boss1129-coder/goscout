@@ -1,0 +1,501 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GoScout 分析结果契约 v1.3（2026-12-03 组长定版）",
+  "description": "v1.3 变更三处：(1) score 必须由代码按整数公式 score = 6a+5b+4c+3d+2e 从 score_breakdown 计算，禁止由模型直接输出；校验容差为 0，不符即 ERROR。(2) 新增必填 data_source，区分官方实时检索 / 离线真实快照 / 内置示例三态，前端角标改由 data_source 驱动；data_mode 保留作兼容字段。(3) data_source=builtin_mock 时 mock_source 必填，=cached_snapshot 时 snapshot_collected_at 必填。v1.2 的 evidence_strength 判定规则与日期口径保持不变。",
+  "type": "object",
+  "required": [
+    "data_mode",
+    "data_source",
+    "generated_at",
+    "status",
+    "product",
+    "markets",
+    "recommendation",
+    "action_plan"
+  ],
+  "properties": {
+    "data_mode": {
+      "description": "兼容字段。real = 内容来自真实来源（含实时检索与离线快照）；mock = 示例数据。角标判断请用 data_source，本字段只用于旧逻辑兼容。",
+      "enum": [
+        "real",
+        "mock"
+      ]
+    },
+    "generated_at": {
+      "type": "string",
+      "description": "ISO8601，用于证据采集时间展示"
+    },
+    "job_id": {
+      "type": "string",
+      "description": "分析任务 ID。POST /api/analyze 创建后返回，前端用它轮询 GET /api/analyze/{job_id}"
+    },
+    "status": {
+      "type": "object",
+      "description": "任务状态。无论成功、进行中还是失败，每次响应都必须带，且 markets 等业务字段可为空数组。前端的研究中页面只读这里，不猜测进度。",
+      "required": [
+        "stage",
+        "step",
+        "total_steps",
+        "ok"
+      ],
+      "properties": {
+        "stage": {
+          "description": "当前真实执行到的阶段，与前端六个阶段文案一一对应",
+          "enum": [
+            "product_parsed",
+            "markets_selected",
+            "searching",
+            "evidence_ready",
+            "compared",
+            "done",
+            "failed"
+          ]
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "已完成到第几步，驱动进度条；禁止用前端定时器递增"
+        },
+        "total_steps": {
+          "type": "integer",
+          "const": 6
+        },
+        "detail": {
+          "type": "string",
+          "description": "当前检索任务摘要，如实际使用的关键词；无则空字符串"
+        },
+        "ok": {
+          "type": "boolean",
+          "description": "false 时 stage 必须为 failed，并给出 error_code"
+        },
+        "error_code": {
+          "enum": [
+            "SEARCH_UNAVAILABLE",
+            "QUOTA_EXHAUSTED",
+            "RATE_LIMITED",
+            "MODEL_TIMEOUT",
+            "SCHEMA_INVALID",
+            "JOB_NOT_FOUND",
+            "UNKNOWN",
+            null
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "面向用户的中文提示，不暴露内部堆栈与密钥"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "product": {
+      "type": "object",
+      "required": [
+        "name",
+        "description"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "price": {
+          "type": "string",
+          "description": "带币种，如 199 CNY；用户未填则为空字符串"
+        },
+        "category": {
+          "type": "string",
+          "description": "AI 推断品类"
+        },
+        "considered_markets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "missing_info": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "需要用户补充的关键条件（T2 用）"
+        }
+      }
+    },
+    "markets": {
+      "type": "array",
+      "description": "进行中时可为空数组；done 时最多 3 个",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": [
+          "country",
+          "score",
+          "score_breakdown",
+          "evidence",
+          "insufficient_evidence",
+          "facts",
+          "inferences",
+          "unknowns",
+          "evidence_strength",
+          "evidence_coverage"
+        ],
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "country_zh": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 100,
+            "description": "必须由后端代码按下式从 score_breakdown 计算，禁止由模型直接输出：\nscore = 6*demand_signal + 5*product_fit + 4*competition_entry + 3*feasibility + 2*evidence_sufficiency\n系数即权重×20（30%→6、25%→5、20%→4、15%→3、10%→2），五维取值 1—5，因此 score 必为整数，理论区间 20—100（全部为 1 时是 20，不存在低于 20 的分数）。校验容差为 0：score 与上式结果不一致即判 ERROR，不得放过。"
+          },
+          "score_label": {
+            "type": "string",
+            "default": "优先验证匹配分（初步筛选用，非市场规模或成功概率）"
+          },
+          "score_breakdown": {
+            "type": "object",
+            "description": "每项 1—5 级，前端按固定权重展示",
+            "required": [
+              "demand_signal",
+              "product_fit",
+              "competition_entry",
+              "feasibility",
+              "evidence_sufficiency"
+            ],
+            "properties": {
+              "demand_signal": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "product_fit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "competition_entry": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "feasibility": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "evidence_sufficiency": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            }
+          },
+          "demand_signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "competition": {
+            "type": "string"
+          },
+          "product_fit": {
+            "type": "string"
+          },
+          "entry_risks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence_strength": {
+            "enum": [
+              "高",
+              "中",
+              "低",
+              "不足"
+            ],
+            "description": "唯一判定规则，后端必须按此计算，不得由模型自由发挥。先算有效来源：url 可访问且非空、title 非空、grade ∈ {A,B,C}（grade=未知 不计入有效）。设 n=有效来源数，k=其中 A 级与 B 级的数量之和。n=0 或 n=1 → 不足；n≥2 且 k=0 → 低；n≥2 且 k≥1 → 中；n≥3 且 A 级≥2 → 高。判定结果必须同时满足：insufficient_evidence == (evidence_strength == '不足')；score_breakdown.evidence_sufficiency 按 不足=1、低=2、中=3、高=5 取值。"
+          },
+          "insufficient_evidence": {
+            "type": "boolean",
+            "description": "后端权威判定，等价于 evidence_strength == '不足'（即有效来源少于 2 条）。为 true 时前端必须展示『当前公开资料不足…』提示。前端只读此布尔值，不自行设阈值；若本值为 false 而有效来源少于 2 条，前端仍兜底展示提示并在控制台记录一条告警。"
+          },
+          "evidence": {
+            "type": "array",
+            "description": "只收录实际检索返回的来源，可为空数组，但此时 insufficient_evidence 必须为 true",
+            "items": {
+              "type": "object",
+              "required": [
+                "title",
+                "url",
+                "snippet",
+                "grade",
+                "source_origin"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "必须是实际检索返回的 URL，禁止拼接或编造"
+                },
+                "site": {
+                  "type": "string"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "description": "来源自身的发布日期（YYYY-MM-DD）。只有在来源页面或接口明确给出发布时间时才填；拿不到一律填空字符串，禁止用搜索接口的 EditTime 代替，禁止推测。前端空值时显示『日期未知』。"
+                },
+                "grade": {
+                  "enum": [
+                    "A",
+                    "B",
+                    "C",
+                    "未知"
+                  ]
+                },
+                "supports": {
+                  "type": "string",
+                  "description": "这条来源支持的具体结论"
+                },
+                "indexed_at": {
+                  "type": "string",
+                  "description": "可选。搜索接口 EditTime 换算出的日期（YYYY-MM-DD）。这是索引/编辑时间，不是发布日期，不得当作 date 使用。前端只允许在证据卡折叠区展示，且必须带文案『索引时间，非发布日期』。"
+                },
+                "authority_level": {
+                  "type": "integer",
+                  "description": "可选。搜索接口返回的 AuthorityLevel 原值，作为 grade 判定的辅助信号留痕，不单独决定等级。"
+                },
+                "market_scope": {
+                  "type": "string",
+                  "enum": [
+                    "local",
+                    "foreign",
+                    "unknown"
+                  ],
+                  "description": "可选。该来源是否为目标国的本地站点，由后端按域名判定，不由模型填写。local=目标国本地站点；foreign=明确是其他国家的站点；unknown=全球聚合站/词典/通用后缀等无法归属单一市场的情况。与 grade 是两个独立维度：grade 看来源性质，market_scope 看归属国。"
+                },
+                "source_origin": {
+                  "type": "string",
+                  "enum": [
+                    "search",
+                    "manual"
+                  ],
+                  "description": "必填。该来源的取得方式。search=通过官方检索接口自动取得；manual=用户人工补证（粘贴 URL）。此字段由后端从候选池继承写入，策展文件与模型均不得改写。manual 时 supports 必须以『人工补证：』开头，前端必须显示人工补证标记，不得让用户误以为这是自动检索所得。"
+                }
+              }
+            }
+          },
+          "facts": {
+            "type": "array",
+            "description": "来源直接支持的事实。每条必须至少指向一条 evidence；后端负责保证下标合法，前端遇到越界下标时忽略该链接、仅显示 text，不得崩溃。",
+            "items": {
+              "type": "object",
+              "required": [
+                "text",
+                "evidence_index"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "evidence_index": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "description": "同一 market 内 evidence 数组的 0-based 下标，可多条"
+                }
+              }
+            }
+          },
+          "inferences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "AI 基于事实的推断，不要求指向来源，前端单独着色"
+          },
+          "unknowns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence_coverage": {
+            "type": "object",
+            "description": "后端计算的证据覆盖度汇总，供报告页直接渲染。前端不得自行重新统计或改写这些数字。",
+            "required": [
+              "evidence_total",
+              "valid_sources",
+              "grade_a",
+              "grade_ab",
+              "local_sources",
+              "foreign_sources",
+              "unknown_scope",
+              "has_facts",
+              "coverage_note"
+            ],
+            "properties": {
+              "evidence_total": {
+                "type": "integer",
+                "description": "evidence 数组长度（含『未知』等级）。"
+              },
+              "valid_sources": {
+                "type": "integer",
+                "description": "有效来源数：有 url、title 且 grade 为 A/B/C。与 evidence_strength 的 n 同源。"
+              },
+              "grade_a": {
+                "type": "integer",
+                "description": "有效来源中 A 级条数。与 grade_ab 并列展示时，不得与 grade_ab 相加。"
+              },
+              "grade_ab": {
+                "type": "integer",
+                "description": "有效来源中 A+B 级条数。注意：本数字已包含 grade_a，两列不可相加当作合计；报告页须写明这一点，避免读者把 A 级重复计入。"
+              },
+              "local_sources": {
+                "type": "integer",
+                "description": "market_scope=local 的条数，即目标国本地站点来源数。"
+              },
+              "foreign_sources": {
+                "type": "integer",
+                "description": "market_scope=foreign 的条数。"
+              },
+              "unknown_scope": {
+                "type": "integer",
+                "description": "market_scope=unknown 的条数（聚合站/词典/通用后缀）。"
+              },
+              "has_facts": {
+                "type": "boolean",
+                "description": "facts 是否非空。"
+              },
+              "coverage_note": {
+                "type": "string",
+                "description": "面向用户的直白提示；空字符串表示无异常。非空时报告页必须展示，不得省略。"
+              }
+            }
+          }
+        }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "required": [
+        "country",
+        "reason",
+        "confidence"
+      ],
+      "properties": {
+        "country": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "高",
+            "中",
+            "低"
+          ]
+        },
+        "not_recommended": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "country": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "action_plan": {
+      "type": "array",
+      "description": "进行中时可为空数组；done 时 5—7 条",
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "required": [
+          "day",
+          "task",
+          "output"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "task": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "cost_hint": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "localized_copy": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "selling_points": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "disclaimer": {
+      "type": "string",
+      "default": "本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。"
+    },
+    "data_source": {
+      "enum": [
+        "live_official_search",
+        "cached_snapshot",
+        "builtin_mock"
+      ],
+      "description": "数据来源三态，前端角标以此为准，不要用 data_mode 判断角标。live_official_search = 本次通过知乎官方 Skill 实时检索取得；cached_snapshot = 真实来源但为历史快照，必须同时给 snapshot_collected_at 并在页面标注采集日期；builtin_mock = 内置示例数据，必须同时给 mock_source 并显示『示例数据』角标。派生约束：data_mode=mock ⟺ data_source=builtin_mock。"
+    },
+    "mock_source": {
+      "type": "string",
+      "description": "data_source=builtin_mock 时必填。示例数据的出处与版本，如 goscout_mock_result.json@v1.3，便于演示后追溯。"
+    },
+    "snapshot_collected_at": {
+      "type": "string",
+      "description": "data_source=cached_snapshot 时必填。快照采集日期 YYYY-MM-DD，前端必须展示。"
+    }
+  }
+}

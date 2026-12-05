@@ -1,0 +1,18 @@
+# 依赖（只装编译期 typescript 与 @types/node）
+node_modules/
+package-lock.json
+
+# 本地环境与密钥（绝不入库）
+.env
+.env.*
+*.secret
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 调试产物（截图、切图）
+slices/
+*.png

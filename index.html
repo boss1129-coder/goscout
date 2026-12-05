@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoScout · AI 出海市场侦察兵</title>
+<meta name="description" content="输入一个产品，AI 去找公开证据，告诉你第一站该试哪个海外市场。">
+<style>
+  /* 首屏基础样式，组件样式由 css.ts 注入，避免白屏闪动 */
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #fbfbfa;
+    color: #1b1f24;
+    font: 15px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  #app { min-height: 100vh; }
+  .boot { max-width: 680px; margin: 0 auto; padding: 80px 20px; color: #6b7280; }
+  .toast {
+    position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(12px);
+    background: #1b1f24; color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 8px;
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 90;
+  }
+  .toast--on { opacity: 1; transform: translateX(-50%) translateY(0); }
+  noscript { display: block; padding: 24px 20px; color: #8a3b12; }
+</style>
+</head>
+<body>
+<noscript>本工具需要启用 JavaScript 才能运行。</noscript>
+<div id="app">
+  <div class="boot">正在加载 GoScout…</div>
+</div>
+<script type="module" src="./dist/app/main.js"></script>
+</body>
+</html>

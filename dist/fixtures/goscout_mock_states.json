@@ -1,0 +1,247 @@
+{
+    "_note": "契约 v1.1 的非终态样例，供前端开发研究中页面与错误态使用。每个键是一个独立响应样例，直接取出整段当成 GET /api/analyze/{job_id} 的返回。注意 markets / action_plan 在进行中与失败态为空数组，页面不得因此白屏。",
+    "in_progress_step3": {
+        "data_mode": "real",
+        "generated_at": "2026-12-03T20:04:12+08:00",
+        "job_id": "mock-job-0002",
+        "status": {
+            "stage": "searching",
+            "step": 3,
+            "total_steps": 6,
+            "detail": "portable espresso maker United States price",
+            "ok": true,
+            "error_code": null,
+            "message": "",
+            "retryable": false
+        },
+        "product": {
+            "name": "便携式咖啡器具",
+            "description": "旅行便携、无需插电、手压萃取",
+            "price": "199 CNY",
+            "category": "户外/旅行咖啡器具",
+            "considered_markets": [],
+            "missing_info": []
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "data_source": "live_official_search"
+    },
+    "failed_search_unavailable": {
+        "data_mode": "real",
+        "generated_at": "2026-12-03T20:05:40+08:00",
+        "job_id": "mock-job-0003",
+        "status": {
+            "stage": "failed",
+            "step": 3,
+            "total_steps": 6,
+            "detail": "portable espresso maker United States price",
+            "ok": false,
+            "error_code": "SEARCH_UNAVAILABLE",
+            "message": "当前无法完成实时证据检索。可以重试，或查看示例报告了解完整流程。",
+            "retryable": true
+        },
+        "product": {
+            "name": "便携式咖啡器具",
+            "description": "旅行便携、无需插电、手压萃取",
+            "price": "199 CNY",
+            "category": "户外/旅行咖啡器具",
+            "considered_markets": [],
+            "missing_info": []
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "data_source": "live_official_search"
+    },
+    "failed_rate_limited": {
+        "data_mode": "real",
+        "generated_at": "2026-12-03T20:06:10+08:00",
+        "job_id": "mock-job-0004",
+        "status": {
+            "stage": "failed",
+            "step": 3,
+            "total_steps": 6,
+            "detail": "",
+            "ok": false,
+            "error_code": "RATE_LIMITED",
+            "message": "请求过于频繁，请稍等几秒后重试。",
+            "retryable": true
+        },
+        "product": {
+            "name": "便携式咖啡器具",
+            "description": "旅行便携、无需插电",
+            "price": "",
+            "category": "",
+            "considered_markets": [],
+            "missing_info": []
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "data_source": "live_official_search"
+    },
+    "failed_job_not_found": {
+        "data_mode": "real",
+        "generated_at": "2026-12-03T20:40:00+08:00",
+        "job_id": "mock-job-0005",
+        "status": {
+            "stage": "failed",
+            "step": 1,
+            "total_steps": 6,
+            "detail": "",
+            "ok": false,
+            "error_code": "JOB_NOT_FOUND",
+            "message": "该分析任务已过期，请重新发起侦察。",
+            "retryable": false
+        },
+        "product": {
+            "name": "",
+            "description": ""
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "data_source": "live_official_search"
+    },
+    "failed_quota_exhausted": {
+        "data_mode": "real",
+        "generated_at": "2026-12-03T21:10:00+08:00",
+        "job_id": "mock-job-0006",
+        "status": {
+            "stage": "failed",
+            "step": 3,
+            "total_steps": 6,
+            "detail": "",
+            "ok": false,
+            "error_code": "QUOTA_EXHAUSTED",
+            "message": "今日检索额度已用完，明天 00:00 重置；可查看示例报告了解完整流程。",
+            "retryable": false
+        },
+        "product": {
+            "name": "便携式咖啡器具",
+            "description": "旅行便携、无需插电",
+            "price": "199 CNY",
+            "category": "",
+            "considered_markets": [],
+            "missing_info": []
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "data_source": "live_official_search"
+    },
+    "failed_model_timeout": {
+        "data_mode": "real",
+        "data_source": "live_official_search",
+        "product": {
+            "name": "便携式咖啡器具",
+            "description": "便携",
+            "price": "199 CNY",
+            "category": "",
+            "considered_markets": [],
+            "missing_info": []
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "generated_at": "2026-12-03T21:46:00+08:00",
+        "job_id": "mock-job-modeltimeout",
+        "status": {
+            "stage": "failed",
+            "step": 4,
+            "total_steps": 6,
+            "detail": "",
+            "ok": false,
+            "error_code": "MODEL_TIMEOUT",
+            "message": "分析超时，已中断。可以重试一次。",
+            "retryable": true
+        }
+    },
+    "failed_schema_invalid": {
+        "data_mode": "real",
+        "data_source": "live_official_search",
+        "product": {
+            "name": "便携式咖啡器具",
+            "description": "便携",
+            "price": "199 CNY",
+            "category": "",
+            "considered_markets": [],
+            "missing_info": []
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "generated_at": "2026-12-03T21:47:00+08:00",
+        "job_id": "mock-job-schemainvalid",
+        "status": {
+            "stage": "failed",
+            "step": 4,
+            "total_steps": 6,
+            "detail": "",
+            "ok": false,
+            "error_code": "SCHEMA_INVALID",
+            "message": "结果格式异常，已拦截以避免显示错误内容。",
+            "retryable": true
+        }
+    },
+    "failed_unknown": {
+        "data_mode": "real",
+        "data_source": "live_official_search",
+        "product": {
+            "name": "便携式咖啡器具",
+            "description": "便携",
+            "price": "199 CNY",
+            "category": "",
+            "considered_markets": [],
+            "missing_info": []
+        },
+        "markets": [],
+        "recommendation": {
+            "country": "",
+            "reason": "",
+            "confidence": "低"
+        },
+        "action_plan": [],
+        "generated_at": "2026-12-03T21:48:00+08:00",
+        "job_id": "mock-job-unknown",
+        "status": {
+            "stage": "failed",
+            "step": 4,
+            "total_steps": 6,
+            "detail": "",
+            "ok": false,
+            "error_code": "UNKNOWN",
+            "message": "出现未知问题，请重试；若持续失败请稍后再来。",
+            "retryable": true
+        }
+    }
+}

@@ -1,0 +1,352 @@
+{
+  "data_mode": "real",
+  "data_source": "live_official_search",
+  "generated_at": "2026-12-04T20:23:54.371417+08:00",
+  "job_id": "live-1204",
+  "status": {
+    "stage": "done",
+    "step": 6,
+    "total_steps": 6,
+    "detail": "已完成 13 次检索，策展 7 条证据",
+    "ok": true,
+    "error_code": null,
+    "message": "",
+    "retryable": false
+  },
+  "product": {
+    "name": "便携式咖啡器具",
+    "description": "旅行便携、无需插电、手压萃取",
+    "price": "199 CNY",
+    "category": "户外/旅行咖啡器具",
+    "considered_markets": [
+      "United States",
+      "Germany",
+      "Japan"
+    ],
+    "missing_info": [
+      "是否已取得目标国食品接触材料认证",
+      "单件净重与包装尺寸",
+      "可承受的首批备货量与资金上限"
+    ]
+  },
+  "markets": [
+    {
+      "country": "United States",
+      "country_zh": "美国",
+      "score": 74,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 4,
+        "product_fit": 4,
+        "competition_entry": 3,
+        "feasibility": 4,
+        "evidence_sufficiency": 3
+      },
+      "demand_signals": [
+        "旅行与露营场景的便携咖啡器具在零售平台持续有商品供给",
+        "免插电、手压萃取是该品类商品页反复出现的卖点表述"
+      ],
+      "competition": "零售端已有多个品牌与型号在售，说明需求侧成立；但同时意味着新进入者需要在价格或差异化卖点上给出明确理由。本次检索未获得可核实的份额或销量数据，竞争强度只能定性判断。",
+      "product_fit": "户外与通勤场景成熟，免插电与便携的卖点在该市场的商品描述中属于通行语言，用户理解成本低。",
+      "entry_risks": [
+        "食品接触材料与相关认证要求需向官方来源核实",
+        "主流平台类目竞争与广告成本高",
+        "跨境运费与关税会显著压缩低价位商品的利润空间"
+      ],
+      "evidence_strength": "中",
+      "insufficient_evidence": false,
+      "evidence": [
+        {
+          "title": "Portable Espresso Maker, Electric Espresso Machine for Travel, Camping, Recha... | eBay",
+          "url": "https://www.ebay.com/itm/236619850295?_skw=electrical+machines&hash=item3717a46237%3Ag%3AtkgAAeSwSBJphN1R&itmmeta=01KK6TPZZH9QXRHA9C81H0TWDD&itmprp=enc%3AAQALAAAA0LB2JXbe%2Bh2pdWBqbR2c2DvQM1h6NJd6EWSYm9CUmW2imKqf96JMREEhukZzmYID7%2Bh%2FM53e1RPN4q%2BaZTfzPzA3gpujYV8pNGmYeE%2BHJFvmE71rayume9c3vb0fNwHmUbZnq9ezWT1tZsd6ikR8bOTYjPpTPJoTBJknfAt06iOg4EztjUt0wB%2BmtXxtemTWKcBJCKbS0aPFghpirbAJrKpJNjaogmbb5vXeRb9NG%2BaVKN3eH0tWGtqOTu2KoTyg2daTdq6jTuqafulrfamAKdM%3D%7Ctkp%3ABk9SR_r_29qZZw",
+          "site": "www.ebay.com",
+          "snippet": "便携式浓缩咖啡机,电动浓缩咖啡机,适用于旅行、露营、Recha... - 运送: US $51.58 (约 RMB 356.26) Standard International Shipping . 查看详情 用于运送 跨国运送物品可能需要支付海关处理费和其他费用。 跨国运送 — 物品可能需经海关检查,具体情况视其申报价值而定。 由卖家申报物品的海关价值,且必须遵守海关申报法律。 作为买家,您应注意以下可能出现的情况: • 因海关检查导致延误 。 • 买家必须支付进口税及其他税费 。 • 手续费应在送达时支付 。 您所在国家/地区的海关可以提供更多相关详情,您也可以访问 eBay 的 国际贸易",
+          "date": "",
+          "grade": "A",
+          "supports": "美国主流零售平台的一手商品页，标注了美元售价与国际运送方式",
+          "authority_level": 3,
+          "market_scope": "local",
+          "source_origin": "search"
+        },
+        {
+          "title": "1zpresso mini: Best Portable Espresso Maker 2026",
+          "url": "https://www.accio.com/plp/1zpresso-mini",
+          "site": "www.accio.com",
+          "snippet": "1zpresso mini Results from 1000000+ products and 50000+ suppliers 2026-11-06 Key considerations Unit Price : $0.3 $6800 + Quantity : Product attributes: Conical Burr Stainless Steel Burr Ceramic Burr External Adjustment Internal Adjustment Stepped Adjustment Step-less Adjustment Magnetic Catch Cup F",
+          "date": "",
+          "grade": "C",
+          "supports": "该品类存在多个在售型号与供应商报价区间，用于判断竞争密度",
+          "indexed_at": "2026-11-06",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "portable espresso maker | 廚房/烹飪用具及配件 | 家庭電器",
+          "url": "https://sourcing.hktdc.com/zh-Hant/Product-Detail/portable-espresso-maker-1Z03P7JBK",
+          "site": "sourcing.hktdc.com",
+          "snippet": "portable espresso maker 生產所需時間: 10-15 日 運送方式: expresso, sea, truck, train or expresso 品牌: DENORGIN 型號編號: KF-JN-02 PRO2.0 是否可訂造: 可以 瓦特 (W): 74 Pump pressure: 20bar Heat function: Heat water within 6minutes compatible with : big capsule, cmall capsule and coffee grounds water tank capacity: 80ml coffe",
+          "date": "",
+          "grade": "C",
+          "supports": "该品类存在成规模的供货与定制渠道",
+          "indexed_at": "2026-03-29",
+          "authority_level": 3,
+          "market_scope": "local",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 3,
+        "valid_sources": 3,
+        "grade_a": 1,
+        "grade_ab": 1,
+        "local_sources": 2,
+        "foreign_sources": 0,
+        "unknown_scope": 1,
+        "has_facts": true,
+        "coverage_note": ""
+      },
+      "facts": [
+        {
+          "text": "同类便携式意式咖啡机在美国主流零售平台 eBay 有面向消费者的一手商品页，页面标注了售价与国际运送方式",
+          "evidence_index": [
+            0
+          ]
+        }
+      ],
+      "inferences": [
+        "该市场是三者中公开证据最易获取的一个，适合作为首轮验证的起点",
+        "定价需要同时对比平台在售价与到手总成本，而不是只看商品标价"
+      ],
+      "unknowns": [
+        "实际月销量与退货率",
+        "食品接触材料认证的具体清单与办理周期",
+        "主流平台该类目的实际广告与佣金成本"
+      ]
+    },
+    {
+      "country": "Germany",
+      "country_zh": "德国",
+      "score": 60,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 3,
+        "feasibility": 3,
+        "evidence_sufficiency": 3
+      },
+      "demand_signals": [
+        "存在面向当地市场的便携咖啡器具选品与比较内容"
+      ],
+      "competition": "本次检索未能获得德国本地零售平台或本地品牌官网的一手页面，可见内容集中在跨境选品与评测类站点，因此竞争格局只能作初步推测，不足以支撑定量判断。",
+      "product_fit": "该市场对材质、耐用性与质保说明的要求通常更高，产品页需要补充材质与清洗维护说明；此判断需要本地一手来源进一步验证。",
+      "entry_risks": [
+        "欧盟食品接触材料与包装法规需向官方来源核实",
+        "消费者保护与退换货要求严格",
+        "需要德语化的产品说明与售后支持"
+      ],
+      "evidence_strength": "中",
+      "insufficient_evidence": false,
+      "evidence": [
+        {
+          "title": "Espresso: Zubereitung und weitere Infos  |  kaffee.org",
+          "url": "https://kaffee.org/espresso",
+          "site": "kaffee.org",
+          "snippet": "Ein Espresso bezeichnet die Art, Kaffee so zuzubereiten, dass er sehr stark konzentriert ist, weswegen er stets in sehr kleinen Tassen serviert wird, die nur etwa 40 ml beinhalten können. Herkunft und Geschichte Um etwa 1900 entstand im italienischen Mailand die Methode, Kaffee als Espresso (damals ",
+          "date": "",
+          "grade": "B",
+          "supports": "德语咖啡内容站对浓缩咖啡制备的说明，显示该市场存在成熟的品类认知基础",
+          "authority_level": 2,
+          "market_scope": "foreign",
+          "source_origin": "search"
+        },
+        {
+          "title": "germanica portable coffee maker review: Best Picks 2025",
+          "url": "https://www.accio.com/plp/germanica-portable-coffee-maker-review",
+          "site": "www.accio.com",
+          "snippet": "Results from 46000+ products and 12000+ suppliers 2026-11-12 Select by: $0.1 $100 + Best Selling MOQ < 5 Verified Supplier 5+ Years Supplier Exp. Manufacturer Only 4.5+ Supplier Rating More filters Apply 1/1 Matches all Custom Stainless Steel Portable Handheld Coffee Blender Self-Stirring German Lan",
+          "date": "",
+          "grade": "C",
+          "supports": "存在面向德国市场的便携咖啡器具选品内容，作为竞争存在的线索",
+          "indexed_at": "2026-11-12",
+          "authority_level": 2,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 2,
+        "valid_sources": 2,
+        "grade_a": 0,
+        "grade_ab": 1,
+        "local_sources": 0,
+        "foreign_sources": 1,
+        "unknown_scope": 1,
+        "has_facts": true,
+        "coverage_note": "没有可确认的目标国本地来源，本地证据为零"
+      },
+      "facts": [
+        {
+          "text": "德语咖啡内容站对浓缩咖啡的制备方式有专门说明，该市场具备品类认知基础",
+          "evidence_index": [
+            0
+          ]
+        }
+      ],
+      "inferences": [
+        "在取得本地一手来源之前，不建议把该市场排在首轮验证",
+        "材质与质保说明可能是该市场转化的关键信息项"
+      ],
+      "unknowns": [
+        "本地零售平台的实际在售价格区间",
+        "欧盟合规所需文件清单与办理成本",
+        "本地物流与退货的实际成本结构",
+        "本次检索未获得本地一手零售或品牌来源，以上判断均待人工验证"
+      ]
+    },
+    {
+      "country": "Japan",
+      "country_zh": "日本",
+      "score": 54,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 2,
+        "feasibility": 3,
+        "evidence_sufficiency": 2
+      },
+      "demand_signals": [
+        "该品类在售型号密集，产品形态与功能分化明显"
+      ],
+      "competition": "本次检索未能获得日本本地电商或本地品牌的一手页面，日语关键词检索返回结果极少，因此无法判断本地品牌密度与价格带，竞争结论证据不足。",
+      "product_fit": "体积小巧与免插电在该市场可能具备吸引力，但当地对做工细节与包装的要求通常较高；此判断缺少本地一手来源支撑。",
+      "entry_risks": [
+        "本地品牌信任门槛高",
+        "日语本地化与客服成本",
+        "与本地成熟品牌正面比价时定价空间受限"
+      ],
+      "evidence_strength": "低",
+      "insufficient_evidence": true,
+      "evidence": [
+        {
+          "title": "Best Portable Espresso Maker 2026: Top Sellers Revealed",
+          "url": "https://www.accio.com/business/portable-espresso-maker-best-sellers",
+          "site": "www.accio.com",
+          "snippet": "This report provides an analysis of the best-selling portable espresso makers, examining market trends, competitive landscapes, and high-performance product candidates for 2025-2026. Assumptions / Scope The scope of this research covers the global portable espresso maker market, focusing on the 2025",
+          "date": "",
+          "grade": "C",
+          "supports": "该品类在售型号密集，提示竞争密度较高",
+          "indexed_at": "2026-10-23",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "pcm03s max smart portable espresso maker by cera",
+          "url": "https://www.accio.com/plp/pcm03s-max-smart-portable-espresso-maker-by-cera",
+          "site": "www.accio.com",
+          "snippet": "Results from 57000+ products and 5300+ suppliers 2026-10-31 Key considerations Unit Price : $1 $1750 + Quantity : Product attributes: 15 Bar Pressure PID Temperature Control Integrated Grinder Milk Frother Programmable Brewing Pre-infusion Function Removable Water Tank Cup Warmer Pressure Gauge Drip",
+          "date": "",
+          "grade": "C",
+          "supports": "存在围绕功能规格的型号竞争",
+          "indexed_at": "2026-10-31",
+          "authority_level": 2,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 2,
+        "valid_sources": 2,
+        "grade_a": 0,
+        "grade_ab": 0,
+        "local_sources": 0,
+        "foreign_sources": 0,
+        "unknown_scope": 2,
+        "has_facts": false,
+        "coverage_note": "没有可确认的目标国本地来源，本地证据为零"
+      },
+      "facts": [],
+      "inferences": [
+        "本次未获得日本本地一手来源，型号竞争密集的判断来自跨境选品内容，属推断而非事实",
+        "在补齐本地价格带与品牌格局前，该市场不适合作为首轮验证对象"
+      ],
+      "unknowns": [
+        "本地电商的实际价格区间与主力品牌",
+        "本地消费者对便携咖啡器具的具体使用场景偏好",
+        "日语关键词检索返回结果极少，本次未获得本地一手来源，以上判断均待人工验证"
+      ]
+    }
+  ],
+  "recommendation": {
+    "country": "United States",
+    "reason": "三个候选市场中，只有美国取得了面向消费者的零售平台一手商品页，证据充分度相对最高；德国与日本本次均未获得本地一手来源，结论可信度不足，不适合作为首轮验证对象。建议先在美国做小批量投放验证，同时补齐另外两国的本地调研。",
+    "confidence": "中",
+    "not_recommended": [
+      {
+        "country": "Germany",
+        "reason": "本次检索未获得本地一手零售或品牌来源，证据强度低，建议补充本地调研后再评估"
+      },
+      {
+        "country": "Japan",
+        "reason": "日语检索返回结果极少，未获得本地一手来源，且该品类型号竞争密集，不建议作为首站"
+      }
+    ]
+  },
+  "action_plan": [
+    {
+      "day": 1,
+      "task": "在美国主流零售平台锁定五个同类在售商品，逐一记录标价、运费、卖点与差评关键词",
+      "output": "竞品对照表",
+      "cost_hint": "零成本，约两小时"
+    },
+    {
+      "day": 2,
+      "task": "根据差评关键词改写英文标题与三条卖点，产出两个可对比版本",
+      "output": "英文文案两版",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 3,
+      "task": "向官方来源核实食品接触材料与平台类目准入要求，只记录可引用的官方链接",
+      "output": "合规待办清单与官方来源链接",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 4,
+      "task": "补齐德国与日本的本地一手来源，优先本地零售平台与本地品牌官网",
+      "output": "两国本地来源清单与证据等级标注",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 5,
+      "task": "拍摄三张使用场景图，覆盖通勤、露营与住宿场景",
+      "output": "场景图素材",
+      "cost_hint": "低"
+    },
+    {
+      "day": 6,
+      "task": "用小额预算做一次投放测试，观察点击率与加购率",
+      "output": "投放测试数据表",
+      "cost_hint": "中"
+    },
+    {
+      "day": 7,
+      "task": "汇总数据，决定继续投入、调整定价还是更换首站市场",
+      "output": "首站验证结论",
+      "cost_hint": "零成本"
+    }
+  ],
+  "localized_copy": {
+    "language": "English",
+    "title": "Pocket Espresso Maker - Real Espresso Anywhere, No Power Needed",
+    "selling_points": [
+      "Hand-pressed brewing, no battery and no outlet required",
+      "Fits in a backpack side pocket for commute and camping",
+      "Rinse-and-go cleaning, ready for the next cup in under a minute"
+    ]
+  },
+  "disclaimer": "本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。"
+}

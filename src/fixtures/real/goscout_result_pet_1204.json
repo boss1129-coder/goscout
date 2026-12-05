@@ -1,0 +1,381 @@
+{
+  "data_mode": "real",
+  "data_source": "live_official_search",
+  "generated_at": "2026-12-04T20:23:54.257106+08:00",
+  "job_id": "live-pet-1204",
+  "status": {
+    "stage": "done",
+    "step": 6,
+    "total_steps": 6,
+    "detail": "已完成 13 次检索，策展 9 条证据",
+    "ok": true,
+    "error_code": null,
+    "message": "",
+    "retryable": false
+  },
+  "product": {
+    "name": "宠物自动循环饮水机",
+    "description": "不锈钢/PP 材质，2L 容量，循环过滤、静音泵、部分型号支持无线充电",
+    "price": "199 CNY",
+    "category": "宠物用品/智能喂水",
+    "considered_markets": [
+      "United States",
+      "Germany",
+      "Japan"
+    ],
+    "missing_info": [
+      "各国宠物电器是否需要额外的电气安全认证",
+      "单件净重、包装尺寸与海运成本",
+      "可承受的首批备货量与资金上限"
+    ]
+  },
+  "markets": [
+    {
+      "country": "United States",
+      "country_zh": "美国",
+      "score": 54,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 2,
+        "feasibility": 3,
+        "evidence_sufficiency": 2
+      },
+      "demand_signals": [
+        "美国发货渠道已有 2L 规格自动饮水机的现成代发链接，说明该规格存在可采购的现货供给"
+      ],
+      "competition": "本次检索在美国没有拿到任何零售平台的一手商品页，返回结果被跨境选品聚合站与代发平台占满。因此竞争格局只能定性判断：品类存在大量在售型号，但无法给出可核实的品牌集中度或价格带。",
+      "product_fit": "2L 容量与循环过滤属于该品类的通行配置，美国市场对不锈钢材质与静音泵有明确偏好，但这一点需要一手商品页的评论数据验证，本次未取得。",
+      "entry_risks": [
+        "该类目在美国存在外观专利密集下证的情况，需逐款比对专利号",
+        "宠物电器涉及电气安全要求，需向官方来源核实",
+        "跨境运费与关税对低价位商品利润压缩明显"
+      ],
+      "evidence_strength": "低",
+      "insufficient_evidence": true,
+      "evidence": [
+        {
+          "title": "Dropship 2L/67.6Oz Automatic Electric Pet Water Fountain Stainless Steel Pet Drinking Fountain Cat Dog Water Dispenser to Sell Online at a Lower Price | Doba",
+          "url": "https://www.doba.com/product/PyqtQhNcWcve/dropshipping-2l676oz-automatic-electric-pet-water-fountain-stainless-steel-pet-drinking-fountain-cat-dog-water-dispenser.html",
+          "site": "www.doba.com",
+          "snippet": "By Linx Deals Item No.: D0102HGNKHA Type: Fountain Filter Inventory: Sign Up to See Inventory Ship from: United States Linx Deals Available Item Count : 2052 Shipping Origin : United States Freight Strategy : Free Shipping & Variable Shipping Estimated Processing Time : 2-3 Business Days More Produc",
+          "date": "",
+          "grade": "C",
+          "supports": "美国发货的一件代发商品页，标注了 2L 规格与可代发状态，说明该规格在美国有现成供应链",
+          "authority_level": 3,
+          "market_scope": "local",
+          "source_origin": "search"
+        },
+        {
+          "title": "Dog Water Bowl Drinking Dispenser Rounded Automatic Pet Fountain Cats and Dogs All Sizes from China Factory",
+          "url": "https://www.ecer.com/corp/details-uuuf1rw-p1ga83t-dog-water-bowl-drinking-dispenser-rounded-automatic-pet-fountain-cats-and-dogs-all-sizes.html",
+          "site": "www.ecer.com",
+          "snippet": "Product Specification | LCD Display | NO | Usage | Pet Feeding Water | | --- | --- | --- | --- | | Place of Origin | China | Shape | Rounded | | Time Setting | NO | Power Source | CHARGE | | Size | 14*14*15cm | Packaging Details | by carton | | Material | Ceramics, Ceramics | Model Number | AUTFDR06",
+          "date": "",
+          "grade": "C",
+          "supports": "B2B 规格页列出了自动宠物饮水器的参数结构，可用于判断品类的基本配置维度",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        },
+        {
+          "title": "紧急!美国站公布一批“上架即违规”产品,卖家千万别踩雷! - 知乎",
+          "url": "https://zhuanlan.zhihu.com/p/2112138629850124519?utm_medium=openapi_platform&utm_source=b38f6831b176",
+          "site": "zhuanlan.zhihu.com",
+          "snippet": "专利号：USD1158100S 申请日期：2025年5月7日 下证日期：2026年12月1日 17.手机支架 专利名称：Mobile phone holder 专利号：USD1157749S 申请日期：2025年4月22日 下证日期：2026年11月24日 18.意面晾干架 专利名称：Pasta drying rack 专利号：USD1158076S 申请日期：2025年10月24日 下证日期：2026年12月1日 19.夜灯 专利名称：Night light 专利号：USD1158603S 申请日期：2025年11月7日 下证日期：2026年12月1日 20.戒指 专利名称：Ring 专利号",
+          "date": "",
+          "grade": "C",
+          "supports": "中文跨境卖家资讯提到美国站的外观专利下证批次，提示该类目存在专利风险",
+          "indexed_at": "2026-12-04",
+          "authority_level": 4,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 3,
+        "valid_sources": 3,
+        "grade_a": 0,
+        "grade_ab": 0,
+        "local_sources": 1,
+        "foreign_sources": 0,
+        "unknown_scope": 2,
+        "has_facts": false,
+        "coverage_note": "有来源但没有可追溯事实，结论无法落地"
+      },
+      "facts": [],
+      "inferences": [
+        "美国是三个市场中唯一出现「本地发货 + 现货代发」记录的，供应链侧最成熟",
+        "本次美国侧证据全部来自聚合站与 B2B 站，无法支撑任何可追溯的事实陈述"
+      ],
+      "unknowns": [
+        "美国主流零售平台的实际在售价与销量排名",
+        "该品类外观专利的具体覆盖范围与规避成本",
+        "宠物电器的认证清单与办理周期"
+      ]
+    },
+    {
+      "country": "Germany",
+      "country_zh": "德国",
+      "score": 53,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 3,
+        "product_fit": 3,
+        "competition_entry": 2,
+        "feasibility": 2,
+        "evidence_sufficiency": 3
+      },
+      "demand_signals": [
+        "存在跨境选品聚合站面向德国市场的宠物饮水机选品内容"
+      ],
+      "competition": "德语本地检索返回的是猫粮营养、宠物保险、语法练习与词典条目，没有一条是德国本地零售平台或本地品牌的宠物饮水机页面。可见内容全部来自英文站或跨境聚合站，因此德国的竞争格局本次无法判断。",
+      "product_fit": "德国市场对材质、可清洗性与质保说明的要求通常更高，但这属于经验判断，本次没有任何德国本地一手来源可以支撑，不作结论。",
+      "entry_risks": [
+        "欧盟电气安全与食品接触材料法规需向官方来源核实",
+        "德语关键词命中率极低，本地渠道调研成本被低估的风险高",
+        "本地零售平台准入与退货政策需单独确认"
+      ],
+      "evidence_strength": "中",
+      "insufficient_evidence": false,
+      "evidence": [
+        {
+          "title": "Best Cat Water Fountains of 2026: High-Tech Hydration - CNET",
+          "url": "https://www.cnet.com/home/smart-home/best-cat-water-fountains",
+          "site": "www.cnet.com",
+          "snippet": "An old water bowl doesn’t always do the trick, especially for house cats, who evolved in a desert environment and may not drink as much water as they should. They often prefer water that moves, signaling that it’s fresh and clean -- which brings me to today’s smart pet fountains . evolved in a deser",
+          "date": "",
+          "grade": "B",
+          "supports": "英文评测站对猫用饮水机的横向对比，包含该品类的选购维度",
+          "indexed_at": "2026-06-15",
+          "authority_level": 2,
+          "market_scope": "foreign",
+          "source_origin": "search"
+        },
+        {
+          "title": "Top 15 Useful Tips to Keep Your Pets Healthy And Happy",
+          "url": "https://wopet.com/how-to-keep-your-pets-healthy",
+          "site": "wopet.com",
+          "snippet": "Keeping pets healthy is crucial for their well-being and longevity. A healthy pet enjoys a longer lifespan and a better quality of life, bringing more joy to your household. In this blog, we will explore how to keep pets healthy with 15 essential tips. 1. Balanced Diet A nutritious diet is fundament",
+          "date": "",
+          "grade": "B",
+          "supports": "宠物品牌内容站关于宠物健康饮水的科普文章",
+          "indexed_at": "2024-06-13",
+          "authority_level": 2,
+          "market_scope": "foreign",
+          "source_origin": "search"
+        },
+        {
+          "title": "Private Label Cat Water Fountain: Custom & Reliable",
+          "url": "https://www.accio.com/plp/private-label-cat-water-fountain",
+          "site": "www.accio.com",
+          "snippet": "private label cat water fountain Results from 36000+ products and 5300+ suppliers 2026-11-21 Key considerations Unit Price : $1 $900 + Quantity : Product attributes: 304 stainless steel Multi-filtration system Ultra-quiet pump Automatic shut-off Water level indicator UV sterilization Wireless pump M",
+          "date": "",
+          "grade": "C",
+          "supports": "跨境选品聚合站存在宠物饮水机的白标定制内容，作为该品类存在代工与白标供给的线索",
+          "indexed_at": "2026-11-21",
+          "authority_level": 3,
+          "market_scope": "unknown",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 3,
+        "valid_sources": 3,
+        "grade_a": 0,
+        "grade_ab": 2,
+        "local_sources": 0,
+        "foreign_sources": 2,
+        "unknown_scope": 1,
+        "has_facts": true,
+        "coverage_note": "没有可确认的目标国本地来源，本地证据为零"
+      },
+      "facts": [
+        {
+          "text": "英文评测站对猫用饮水机做过横向对比，指出猫在沙漠环境进化而来、饮水意愿偏低，因此流动水是主要选购动机",
+          "evidence_index": [
+            0
+          ]
+        }
+      ],
+      "inferences": [
+        "德语本地检索完全跑偏（返回猫粮、保险、语法、词典），说明该品类的德语检索通道对本项目不可用",
+        "德国的高等级来源实际都是美国站点，不能当作德国本地证据使用"
+      ],
+      "unknowns": [
+        "德国本地零售平台的在售型号与价格带",
+        "德国本地品牌与渠道结构",
+        "德语区对该品类的实际需求规模"
+      ]
+    },
+    {
+      "country": "Japan",
+      "country_zh": "日本",
+      "score": 62,
+      "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+      "score_breakdown": {
+        "demand_signal": 4,
+        "product_fit": 3,
+        "competition_entry": 2,
+        "feasibility": 3,
+        "evidence_sufficiency": 3
+      },
+      "demand_signals": [
+        "日本科技媒体对智能宠物家电新品上架有专门报道，说明该品类在当地有媒体关注度",
+        "日语检索能拿到日本本地媒体与本地租赁平台的内容，本地语言通道可用"
+      ],
+      "competition": "日本侧出现了本地科技媒体的新品报道，说明智能宠物家电在当地是活跃品类；但本次未取得日本本地零售平台的在售型号清单，竞争密度只能定性判断。",
+      "product_fit": "日本市场对静音、省电与清洁便利性敏感，无线充电型号在当地二手与租赁渠道已有流通，配置方向基本吻合；此判断需要本地一手来源进一步验证。",
+      "entry_risks": [
+        "日本电气用品安全法（PSE）适用性需向官方来源核实",
+        "本地渠道以租赁与二手流通并存，定价体系与欧美不同",
+        "日语关键词命中率明显高于德语，但仍以聚合站为主"
+      ],
+      "evidence_strength": "中",
+      "insufficient_evidence": false,
+      "evidence": [
+        {
+          "title": "Penn-Plax Plastic Pet Water Fountain with Auto Shutoff, 8 Cups Best Deals & Sales - June 2026 | Rakuten",
+          "url": "https://www.rakuten.com/products/penn-plax-plastic-pet-water/00030172065965_upc",
+          "site": "www.rakuten.com",
+          "snippet": "Pets / Pet Food Product details Need a trusty waterer to go with your pet feeder? Try the Penn-Plax Plastic Pet Water Fountain with Auto Shutoff! This cat/dog Life Clear Springs pet fountain provides your pet with continuous aerated, free-flowing water. This pet water fountain includes a replaceable",
+          "date": "",
+          "grade": "C",
+          "supports": "零售平台的一手商品页，标注了 8 杯容量与自动断电功能",
+          "authority_level": 3,
+          "market_scope": "foreign",
+          "source_origin": "search"
+        },
+        {
+          "title": "SwitchBotがスマートペット家電「homerunPET」の取り扱いを開始|全自動猫トイレ・自動給餌器・ドライヤーハウスなど8製品、SwitchBotアプリ対応も順次 - Smart Watch Life|スマートウォッチとガジェットのデジタル活用専門メディア",
+          "url": "https://www.smartwatchlife.jp/76026",
+          "site": "www.smartwatchlife.jp",
+          "snippet": "Table of Contents Toggle 「見守り」から「毎日のケア」へ広がるSwitchBot 空気清浄機Airbo|抜け毛とニオイに特化 全自動猫トイレ Loobo Max|猫砂の補充まで自動 ペットドライヤーハウス Drybo|ハウスに入れて全身を乾かす スマートペットフィーダー|1日最大8回の自動給餌 ペットウォーターファウンテンとペットブロワー 価格とセール情報 まとめ あわせて読みたい関連記事 Table of Contents スマートホーム製品でおなじみのSwitchBotが、ペット家電に手を広げます。SWITCHBOT株式会社は2026年8月4日、ペット家電ブランド「",
+          "date": "",
+          "grade": "B",
+          "supports": "日本科技媒体对 SwitchBot 智能宠物家电产品线的报道，提到宠物饮水机与自动喂食器",
+          "indexed_at": "2026-08-04",
+          "authority_level": 2,
+          "market_scope": "local",
+          "source_origin": "search"
+        },
+        {
+          "title": "PETNF PF044 Cat Water Fountain Instruction Manual",
+          "url": "https://manualspro.net/645502-petnf-pf044-cat-water-fountain-instruction-manual",
+          "site": "manualspro.net",
+          "snippet": "Table of Contents PETNF PF044 Cat Water Fountain Pump Durability Notice and Solutions PRODUCT DESCRIPTION Parameters Packing List USAGE METHOD PRODUCT INSTALLATION DIAGRAM CLEANING PRECAUTIONS REGULATING WATER FLOW INTELLIGENT MODULE FREQUENTLY ASKED QUESTIONS VIDEO – PRODUCT OVERVIEW Read User Manu",
+          "date": "",
+          "grade": "B",
+          "supports": "宠物饮水机的说明书页，列出了泵的耐用性注意事项与清洗步骤",
+          "authority_level": 2,
+          "market_scope": "foreign",
+          "source_origin": "search"
+        }
+      ],
+      "evidence_coverage": {
+        "evidence_total": 3,
+        "valid_sources": 3,
+        "grade_a": 0,
+        "grade_ab": 2,
+        "local_sources": 1,
+        "foreign_sources": 2,
+        "unknown_scope": 0,
+        "has_facts": true,
+        "coverage_note": ""
+      },
+      "facts": [
+        {
+          "text": "零售平台存在 Penn-Plax 塑料宠物饮水机的一手商品页，8 杯容量、带自动断电功能、含可更换滤芯",
+          "evidence_index": [
+            0
+          ]
+        },
+        {
+          "text": "日本科技媒体报道 SwitchBot 在日本开卖 homerunPET 系列智能宠物家电，产品线包含宠物饮水机",
+          "evidence_index": [
+            1
+          ]
+        }
+      ],
+      "inferences": [
+        "三个市场里只有日本同时拿到了本地媒体内容与零售商品页，本地语言检索通道最有效",
+        "日本出现租赁平台在售宠物喂食器，提示当地存在「先租后买」的消费习惯，可作为差异化切入点"
+      ],
+      "unknowns": [
+        "日本本地零售平台的在售型号与价格带",
+        "PSE 认证对该品类的具体适用条件",
+        "当地主流渠道的佣金与账期"
+      ]
+    }
+  ],
+  "recommendation": {
+    "country": "Japan",
+    "reason": "三个市场中只有日本同时取得了本地媒体内容与零售平台商品页，本地语言检索通道有效，证据可追溯性最好；美国侧虽供应链记录最完整，但本次没有任何一手零售页，结论无法落地；德国侧德语检索完全跑偏，不具备继续投入的条件。建议以日本作为首轮验证市场，同时补做美国的一手零售调研。",
+    "confidence": "低",
+    "not_recommended": [
+      {
+        "country": "Germany",
+        "reason": "德语本地检索返回猫粮、保险、语法与词典条目，未获得任何德国本地宠物饮水机来源，不具备判断基础"
+      },
+      {
+        "country": "United States",
+        "reason": "供应链侧记录完整，但本次未取得任何零售平台一手商品页，全部证据为聚合站与 B2B 站，不足以支撑结论"
+      }
+    ]
+  },
+  "action_plan": [
+    {
+      "day": 1,
+      "task": "在日本主流零售与比价平台锁定五个同类在售型号，逐一记录售价、容量、泵噪音与差评关键词",
+      "output": "日本竞品对照表",
+      "cost_hint": "零成本，约两小时"
+    },
+    {
+      "day": 2,
+      "task": "按差评关键词改写日文标题与三条卖点，产出两个可对比版本",
+      "output": "日文文案两版",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 3,
+      "task": "向官方来源核实 PSE 认证对该品类的适用条件，只记录可引用的官方链接",
+      "output": "合规待办清单与官方来源链接",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 4,
+      "task": "补齐美国一手零售页与德国本地来源，若德语通道仍无效则改用英语定向检索德国本地域名",
+      "output": "两国本地来源清单与证据等级标注",
+      "cost_hint": "零成本"
+    },
+    {
+      "day": 5,
+      "task": "拍摄三张使用场景图，覆盖独居上班族、多猫家庭与租房场景",
+      "output": "场景图素材",
+      "cost_hint": "低"
+    },
+    {
+      "day": 6,
+      "task": "用小额预算在日本做一次投放测试，观察点击率与加购率",
+      "output": "投放测试数据表",
+      "cost_hint": "中"
+    },
+    {
+      "day": 7,
+      "task": "汇总数据，决定继续投入、调整定价还是更换首站市场",
+      "output": "首站验证结论",
+      "cost_hint": "零成本"
+    }
+  ],
+  "localized_copy": {
+    "language": "Japanese",
+    "title": "静音循環 ペット給水器 — 毎日新鮮な水を、手間なく",
+    "selling_points": [
+      "ポンプ音は図書館レベル、夜間も気にならない",
+      "2L 大容量で留守番中も水切れしない",
+      "分解して丸洗いできるので、清潔を保ちやすい"
+    ]
+  },
+  "disclaimer": "本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。"
+}

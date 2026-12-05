@@ -1,0 +1,108 @@
+/**
+ * 浏览器侧的 MountHost 实现。
+ *
+ * mount.ts 不认识 document，全部真实 DOM 操作集中在这里，
+ * 所以挂载逻辑可以在 Node 下用替身测试，不引 jsdom。
+ */
+
+import type { HostEvent, MountHost } from './mount.js';
+
+/** 沿 DOM 向上找最近的 data-action，支持点击按钮内部的图标或文字。 */
+function findAction(start: EventTarget | null): string | undefined {
+  let el = start as HTMLElement | null;
+  while (el && el !== document.body) {
+    const a = el.dataset?.action;
+    if (a) return a;
+    el = el.parentElement;
+  }
+  return undefined;
+}
+
+export function createBrowserHost(root: HTMLElement): MountHost {
+  let styleEl: HTMLStyleElement | undefined;
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  return {
+    root,
+
+    on(type, handler) {
+      root.addEventListener(type, (raw) => {
+        const ev: HostEvent = {
+          action: type === 'submit' ? 'submit' : findAction(raw.target),
+          preventDefault: () => raw.preventDefault(),
+        };
+        handler(ev);
+      });
+    },
+
+    injectStyle(css) {
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.dataset.goscout = 'true';
+        document.head.appendChild(styleEl);
+      }
+      styleEl.textContent = css;
+    },
+
+    readForm() {
+      const form = root.querySelector('form');
+      if (!form) return {};
+      const data = new FormData(form as HTMLFormElement);
+      const get = (k: string) => String(data.get(k) ?? '');
+      return {
+        name: get('name'),
+        description: get('description'),
+        price: get('price'),
+        consideredMarkets: get('consideredMarkets'),
+      };
+    },
+
+    async copy(text) {
+      // clipboard API 需要安全上下文；http 访问或旧浏览器会失败，回退到临时 textarea。
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {
+        /* 继续走回退 */
+      }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    },
+
+    toast(text) {
+      let el = document.querySelector('.toast') as HTMLElement | null;
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'toast';
+        el.setAttribute('role', 'status');
+        document.body.appendChild(el);
+      }
+      el.textContent = text;
+      el.classList.add('toast--on');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el?.classList.remove('toast--on'), 2000);
+    },
+
+    focusField(name) {
+      const el = root.querySelector(`[name="${name}"]`) as HTMLElement | null;
+      el?.focus();
+    },
+
+    scrollToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+  };
+}
