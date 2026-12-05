@@ -102,7 +102,7 @@
         "foreign_sources": 0,
         "unknown_scope": 2,
         "has_facts": false,
-        "coverage_note": "有来源但没有可追溯事实，结论无法落地"
+        "coverage_note": "有来源但没有可追溯事实，结论无法落地　口径注记：本结果为 2026-12-04 首次实测快照，来源归属按当时口径统计；2026-12-05 起服务端改为按域名地理后缀判定（美国只认 .gov/.us/.edu，日本 .jp，德国 .de）。本市场按现行口径复算：本地 0 条。"
       },
       "facts": [],
       "inferences": [
@@ -189,7 +189,7 @@
         "foreign_sources": 2,
         "unknown_scope": 1,
         "has_facts": true,
-        "coverage_note": "没有可确认的目标国本地来源，本地证据为零"
+        "coverage_note": "没有可确认的目标国本地来源，本地证据为零　口径注记：本结果为 2026-12-04 首次实测快照，来源归属按当时口径统计；2026-12-05 起服务端改为按域名地理后缀判定（美国只认 .gov/.us/.edu，日本 .jp，德国 .de）。本市场按现行口径复算：本地 0 条。"
       },
       "facts": [
         {
@@ -282,7 +282,7 @@
         "foreign_sources": 2,
         "unknown_scope": 0,
         "has_facts": true,
-        "coverage_note": ""
+        "coverage_note": "口径注记：本结果为 2026-12-04 首次实测快照，来源归属按当时口径统计；2026-12-05 起服务端改为按域名地理后缀判定（美国只认 .gov/.us/.edu，日本 .jp，德国 .de）。本市场按现行口径复算：本地 1 条。"
       },
       "facts": [
         {
@@ -372,5 +372,26 @@
       "分解して丸洗いできるので、清潔を保ちやすい"
     ]
   },
-  "disclaimer": "本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。"
+  "disclaimer": "本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。",
+  "_scope_baseline": {
+    "capturedAt": "2026-12-04 20:23 (北京时间)",
+    "note": "口径注记：本结果为 2026-12-04 首次实测快照，来源归属按当时口径统计；2026-12-05 起服务端改为按域名地理后缀判定（美国只认 .gov/.us/.edu，日本 .jp，德国 .de）。本文件的数值保持快照原样，不回填改写；recomputed 为按现行口径的复算值，仅供核对。",
+    "recomputed": {
+      "United States": {
+        "local": 0,
+        "foreign": 0,
+        "unknown": 3
+      },
+      "Germany": {
+        "local": 0,
+        "foreign": 0,
+        "unknown": 3
+      },
+      "Japan": {
+        "local": 1,
+        "foreign": 0,
+        "unknown": 2
+      }
+    }
+  }
 }

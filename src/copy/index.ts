@@ -159,7 +159,52 @@ export const COVERAGE = {
   noFacts: '无可追溯事实支撑结论',
   /** A/B 级的计数口径：grade_ab 已含 grade_a，两列不可相加。 */
   abHint: 'A/B 级已包含 A 级，两列不可相加。',
+
+  /* --- 本地证据补证指引：把「0」讲清楚，而不是拿数字填平 --- */
+  guideTitle: '本地证据为零，怎么补？',
+  guideIntro: '本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。',
+  guideEntriesLabel: '建议先查的官方入口',
+  guideStepsLabel: '补证顺序',
+  guideDisclaimer: '官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。',
+  localPositive: (n: number) => `已确认 ${n} 条本地来源，多为官方贸易 / 法规背景；本地价格与用户反馈仍需单独取证。`,
+  probeTitle: '现场重查本地来源',
+  probeNote: '用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。',
+  probeButton: '重查本地来源',
+  probeRunning: '正在检索，请稍候…',
+  probeEmpty: '这一轮没有命中可确认的本地来源，本地证据仍为零。',
+  probeDone: (n: number) => `本轮命中 ${n} 条可确认来源（市场级背景，非产品级价格）`,
+  probeFailed: '现场检索未完成，请稍后再试，或打开现场检索页手动验证',
+  probeSampleMode: '当前为示例模式，接入后端后可现场重查',
+  probeScopeTag: '本地',
+  probeQueryCount: (n: number) => `本轮发出 ${n} 组定向检索`,
 } as const;
+
+/** 各市场优先人工核对的官方入口。只作为方法提示，不当作已检索到的证据。 */
+export const LOCAL_OFFICIAL_ENTRIES: Record<string, readonly string[]> = {
+  Japan: [
+    '日本财务省贸易统计（按品类查进口额与来源国）',
+    'JETRO 日本贸易振兴机构（流通渠道与进入方式资料）',
+    '日本总务省统计局 / e-Stat（家庭消费与零售统计）',
+  ],
+  Germany: [
+    '德国联邦统计局 Destatis（进口与零售统计）',
+    '德国海关 Zoll（关税税则与商品归类）',
+    '欧盟 EUR-Lex / CE 相关法规页面（合规要求）',
+  ],
+  UnitedStates: [
+    'USITC DataWeb（按 HS 编码查进口统计）',
+    'CPSC（消费品安全规则与召回记录）',
+    'U.S. Census Bureau（零售与人口结构数据）',
+  ],
+  __default__: ['该国官方统计机构', '该国海关 / 贸易主管机构', '该市场适用的法规数据库'],
+};
+
+/** 补证顺序：先官方背景，再产品级价格，最后标注来源性质。 */
+export const LOCAL_GUIDE_STEPS: readonly string[] = [
+  '先按上面的官方入口核对品类口径与最新年份。',
+  '需要产品级价格与反馈时，另去当地零售商与社区取证。',
+  '补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。',
+];
 
 /** 证据分级图例，查表渲染；表外值一律落 '未知'。 */
 export const GRADE_LEGEND: Record<Grade, { label: string; note: string }> = {

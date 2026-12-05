@@ -54,8 +54,9 @@ const marketBlocks = raw.markets
       <div class="cov">
         <div class="cov__grid">
           <div class="cov__cell"><span class="cov__num">${m.items.length}</span><span class="cov__label">返回条数</span></div>
-          <div class="cov__cell"><span class="cov__num">${m.localCount}</span><span class="cov__label">目标本地站点</span></div>
           <div class="cov__cell${m.aggregatorCount ? ' cov__cell--zero' : ''}"><span class="cov__num">${m.aggregatorCount}</span><span class="cov__label">聚合/报告站</span></div>
+          <div class="cov__cell"><span class="cov__num">${m.localCount}</span><span class="cov__label">旧口径「本地」</span></div>
+          <div class="cov__cell${(m.localCountV2 ?? 0) === 0 ? ' cov__cell--zero' : ''}"><span class="cov__num">${m.localCountV2 ?? 0}</span><span class="cov__label">现行口径本地</span></div>
         </div>
       </div>
       <ol class="ev__list">${rows}</ol>
@@ -75,6 +76,7 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
 .live-stat__item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-align:center}
 .live-stat__num{display:block;font-size:26px;font-weight:750;color:var(--a-deep);font-variant-numeric:tabular-nums}
 .live-stat__label{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.live-scope{margin:12px 0 0;padding-top:10px;border-top:1px solid #cfe4da;font-size:12px;line-height:1.7}
 </style></head><body>
 <div class="live-head">
   <h1>真实 API 调用记录</h1>
@@ -85,18 +87,19 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
     这是我们用知乎官方开放能力真实发起的检索记录，每条结果都带可点击的原始链接，采集日期取自检索返回。
     它<strong>不是</strong>一份完整的市场分析报告——五维评分需要后端模型判定，本页不伪造。我们展示这一页，是想让评委亲眼验证两件事：
     ① 公开检索通道确实可用；② 它返回的结果里，聚合站占比很高、目标市场本地来源很少。后者正是 GoScout 把「本地证据为零」做成可见面板的原因。
+    <p class="live-scope"><strong>口径说明（${esc(raw.baselineLabel)}）</strong><br>${esc(raw.scopeNote)}<br>${esc(raw.statNote)}</p>
   </div>
 
   <div class="live-stat">
     <div class="live-stat__item"><span class="live-stat__num">${raw.total}</span><span class="live-stat__label">真实返回条数</span></div>
     <div class="live-stat__item"><span class="live-stat__num">${raw.aggregatorCount}</span><span class="live-stat__label">聚合/报告站条数</span></div>
-    <div class="live-stat__item"><span class="live-stat__num">${raw.aggregatorPct}%</span><span class="live-stat__label">聚合/报告站占比</span></div>
-    <div class="live-stat__item"><span class="live-stat__num">${raw.localCount}</span><span class="live-stat__label">目标市场本地站点</span></div>
+    <div class="live-stat__item"><span class="live-stat__num">${raw.aggregatorPct}%</span><span class="live-stat__label">聚合/报告站占比（首次实测基线）</span></div>
+    <div class="live-stat__item"><span class="live-stat__num">${raw.localCountV2 ?? 0}</span><span class="live-stat__label">可确认本地来源（现行口径）</span></div>
   </div>
 
   ${marketBlocks}
 
-  <footer class="report__foot"><p>检索时间：${esc(raw.searchedAt)}　|　接口：知乎全网搜索（配额 5000 次/用户/天）　|　本页不含任何推测性市场数字。</p></footer>
+  <footer class="report__foot"><p>检索时间：${esc(raw.searchedAt)}　|　${esc(raw.baselineLabel)}　|　接口：知乎全网搜索（配额 5000 次/用户/天）　|　本页不含任何推测性市场数字。</p></footer>
 </div>
 </body></html>`;
 

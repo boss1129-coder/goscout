@@ -7,15 +7,14 @@
 
 import type { HostEvent, MountHost } from './mount.js';
 
-/** 沿 DOM 向上找最近的 data-action，支持点击按钮内部的图标或文字。 */
-function findAction(start: EventTarget | null): string | undefined {
+/** 沿 DOM 向上找最近的 data-action，返回元素本身以便读取它的 data-* 参数。 */
+function findActionEl(start: EventTarget | null): HTMLElement | null {
   let el = start as HTMLElement | null;
   while (el && el !== document.body) {
-    const a = el.dataset?.action;
-    if (a) return a;
+    if (el.dataset?.action) return el;
     el = el.parentElement;
   }
-  return undefined;
+  return null;
 }
 
 export function createBrowserHost(root: HTMLElement): MountHost {
@@ -27,8 +26,10 @@ export function createBrowserHost(root: HTMLElement): MountHost {
 
     on(type, handler) {
       root.addEventListener(type, (raw) => {
+        const el = findActionEl(raw.target);
         const ev: HostEvent = {
-          action: type === 'submit' ? 'submit' : findAction(raw.target),
+          action: type === 'submit' ? 'submit' : el?.dataset.action,
+          dataset: el ? { ...el.dataset } : undefined,
           preventDefault: () => raw.preventDefault(),
         };
         handler(ev);
@@ -103,6 +104,18 @@ export function createBrowserHost(root: HTMLElement): MountHost {
 
     scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    writePanel(selector, html) {
+      const el = root.querySelector(selector);
+      if (el) el.innerHTML = html;
+    },
+
+    apiUrl(path) {
+      // 网关要求同源接口也带 sharecode；从当前页面 URL 继承，避免硬编码。
+      const sc = new URLSearchParams(location.search).get('sharecode');
+      if (!sc) return path;
+      return `${path}${path.includes('?') ? '&' : '?'}sharecode=${encodeURIComponent(sc)}`;
     },
   };
 }

@@ -161,6 +161,7 @@ background:url('assets/kanshan-idle.gif') center/contain no-repeat}
 .rec__reason{margin:8px 0 0;font-size:14px;color:#374151}
 .rec__meta{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}
 .chip{display:inline-block;background:#eef1f4;border-radius:999px;padding:3px 11px;font-size:12px;color:#475467}
+.chip--live{background:var(--a-soft);color:var(--a-deep);font-weight:600}
 .market{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
 padding:20px 22px;margin:0 0 18px;box-shadow:var(--shadow-xs)}
 .market__head{display:flex;align-items:center;gap:10px;margin-bottom:14px;
@@ -211,6 +212,39 @@ border-radius:6px;padding:7px 10px;border:1px solid #f0d8c8}
 .cov__note{margin:8px 0 0;font-size:13px;color:#374151}
 .cov__disclaimer{margin:8px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
 .cov__hint{margin:6px 0 0;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cov__ok{margin:10px 0 0;font-size:12px;color:#1c6b46;background:#e6f2ea;border:1px solid #c9e4d5;
+border-radius:6px;padding:7px 10px;line-height:1.5}
+.cov__guide{margin:10px 0 0;border:1px solid var(--a-line);border-radius:var(--r-sm);
+background:var(--a-soft);padding:0 12px 10px}
+.cov__guide>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--a-deep);
+padding:9px 0;list-style:none}
+.cov__guide>summary::-webkit-details-marker{display:none}
+.cov__guide>summary::before{content:'▸  ';font-weight:700}
+.cov__guide[open]>summary::before{content:'▾  '}
+.cov__guide-note,.cov__guide-disclaimer{margin:0 0 8px;font-size:12px;line-height:1.65;color:#374151}
+.cov__guide-disclaimer{color:var(--warn);font-weight:600}
+.cov__guide-label{margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--a-deep)}
+.cov__entries,.cov__steps{margin:0;padding-left:18px;font-size:12px;line-height:1.75;color:#374151}
+.cov__probe{margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--line)}
+.cov__probe-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cov__probe-head strong{font-size:13px;color:#344054}
+.cov__probe-btn{font-size:12px;padding:6px 12px;border-radius:var(--r-sm);border:1px solid var(--a-line);
+background:var(--a-soft);color:var(--a-deep);font-weight:600;cursor:pointer}
+.cov__probe-btn:hover{background:#dce8f6}
+.cov__probe-btn[disabled]{opacity:.6;cursor:default}
+.cov__probe-note{margin:6px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
+.cov__probe-slot:empty{display:none}
+.cov__probe-slot{margin:10px 0 0;font-size:12px}
+.probe__state{margin:0;padding:8px 10px;border-radius:6px;background:#f6f7f9;color:#475467}
+.probe__ok{margin:0 0 8px;color:#1c6b46;font-weight:600}
+.probe__meta{margin:0 0 6px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.probe__list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.probe__item{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fdfdfc}
+.probe__item a{color:var(--a-deep);font-weight:600;text-decoration:none;word-break:break-all}
+.probe__item a:hover{text-decoration:underline}
+.probe__site{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
+.probe__tag{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;border-radius:3px;
+padding:1px 5px;background:#e6f2ea;color:#1c6b46}
 .fact__ref{display:inline-block;margin-left:4px;font-size:11px;text-decoration:none;
 background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700}
 .fact__ref:hover{background:#d5e3f2}
@@ -287,6 +321,29 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .home,.rs,.failed,.planpage,.report{box-shadow:none}
   .case-strip__item,.market,.viz,.cov{break-inside:avoid}
 }
+/* 页内导航：横向可滚，长报告也能一步跳到目标章节 */
+.report__nav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding:8px 2px;
+position:sticky;top:0;z-index:20;background:var(--bg);
+box-shadow:0 4px 12px -8px rgba(16,24,40,.35);
+border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.report__nav::-webkit-scrollbar{display:none}
+.report__nav a{flex:none;font-size:12.5px;color:#475467;text-decoration:none;
+background:#f1f4f3;border:1px solid var(--line);border-radius:99px;padding:5px 12px;white-space:nowrap}
+.report__nav a:hover{background:var(--a-soft);border-color:var(--a-line);color:var(--a-deep)}
+.market{scroll-margin-top:64px}
+.plan,.rec,.viz{scroll-margin-top:64px}
+
+/* 证据折叠：默认只露 2 条 */
+.ev__more{margin-top:10px}
+.ev__more>summary{cursor:pointer;font-size:13px;color:var(--a-deep);font-weight:600;
+background:var(--a-soft);border:1px solid var(--a-line);border-radius:var(--r-sm);
+padding:8px 12px;list-style:none}
+.ev__more>summary::-webkit-details-marker{display:none}
+.ev__more>summary::before{content:"▸ ";color:var(--a)}
+.ev__more[open]>summary::before{content:"▾ "}
+.ev__more>summary:hover{background:#dff0e8}
+.ev__more .ev__list{margin-top:10px}
+
 </style>
 <style>
 .live-head{max-width:1040px;margin:0 auto;padding:32px 20px 0}
@@ -297,6 +354,7 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
 .live-stat__item{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-align:center}
 .live-stat__num{display:block;font-size:26px;font-weight:750;color:var(--a-deep);font-variant-numeric:tabular-nums}
 .live-stat__label{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.live-scope{margin:12px 0 0;padding-top:10px;border-top:1px solid #cfe4da;font-size:12px;line-height:1.7}
 </style></head><body>
 <div class="live-head">
   <h1>真实 API 调用记录</h1>
@@ -307,13 +365,14 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
     这是我们用知乎官方开放能力真实发起的检索记录，每条结果都带可点击的原始链接，采集日期取自检索返回。
     它<strong>不是</strong>一份完整的市场分析报告——五维评分需要后端模型判定，本页不伪造。我们展示这一页，是想让评委亲眼验证两件事：
     ① 公开检索通道确实可用；② 它返回的结果里，聚合站占比很高、目标市场本地来源很少。后者正是 GoScout 把「本地证据为零」做成可见面板的原因。
+    <p class="live-scope"><strong>口径说明（首次实测基线（2026-12-05 13:15，旧口径））</strong><br>旧口径把 ebay.com 商品页计入「美国本地站点」（共 2 条）。2026-12-05 起按域名地理后缀判定：美国只认 .gov/.us/.edu，日本 .jp，德国 .de，因此这 2 条改记为归属不明，可确认的本地来源为 0。原始返回记录保持原样，未删改。<br>67% 的分母是这 30 条原始全网搜索返回，指聚合/报告站占比；它不等于最终入选证据中 accio 系的占比（11%—57%），两者口径不同，不可混用。</p>
   </div>
 
   <div class="live-stat">
     <div class="live-stat__item"><span class="live-stat__num">30</span><span class="live-stat__label">真实返回条数</span></div>
     <div class="live-stat__item"><span class="live-stat__num">20</span><span class="live-stat__label">聚合/报告站条数</span></div>
-    <div class="live-stat__item"><span class="live-stat__num">67%</span><span class="live-stat__label">聚合/报告站占比</span></div>
-    <div class="live-stat__item"><span class="live-stat__num">2</span><span class="live-stat__label">目标市场本地站点</span></div>
+    <div class="live-stat__item"><span class="live-stat__num">67%</span><span class="live-stat__label">聚合/报告站占比（首次实测基线）</span></div>
+    <div class="live-stat__item"><span class="live-stat__num">0</span><span class="live-stat__label">可确认本地来源（现行口径）</span></div>
   </div>
 
   
@@ -325,8 +384,9 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
       <div class="cov">
         <div class="cov__grid">
           <div class="cov__cell"><span class="cov__num">10</span><span class="cov__label">返回条数</span></div>
-          <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">目标本地站点</span></div>
           <div class="cov__cell cov__cell--zero"><span class="cov__num">7</span><span class="cov__label">聚合/报告站</span></div>
+          <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">旧口径「本地」</span></div>
+          <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">现行口径本地</span></div>
         </div>
       </div>
       <ol class="ev__list">
@@ -429,8 +489,9 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
       <div class="cov">
         <div class="cov__grid">
           <div class="cov__cell"><span class="cov__num">10</span><span class="cov__label">返回条数</span></div>
-          <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">目标本地站点</span></div>
           <div class="cov__cell cov__cell--zero"><span class="cov__num">7</span><span class="cov__label">聚合/报告站</span></div>
+          <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">旧口径「本地」</span></div>
+          <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">现行口径本地</span></div>
         </div>
       </div>
       <ol class="ev__list">
@@ -533,8 +594,9 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
       <div class="cov">
         <div class="cov__grid">
           <div class="cov__cell"><span class="cov__num">10</span><span class="cov__label">返回条数</span></div>
-          <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">目标本地站点</span></div>
           <div class="cov__cell cov__cell--zero"><span class="cov__num">6</span><span class="cov__label">聚合/报告站</span></div>
+          <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">旧口径「本地」</span></div>
+          <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">现行口径本地</span></div>
         </div>
       </div>
       <ol class="ev__list">
@@ -630,6 +692,6 @@ font-size:13px;color:#1a4d3c;margin:16px 0 24px}
       </li></ol>
     </article>
 
-  <footer class="report__foot"><p>检索时间：2026-12-05T13:15:00+08:00　|　接口：知乎全网搜索（配额 5000 次/用户/天）　|　本页不含任何推测性市场数字。</p></footer>
+  <footer class="report__foot"><p>检索时间：2026-12-05T13:15:00+08:00　|　首次实测基线（2026-12-05 13:15，旧口径）　|　接口：知乎全网搜索（配额 5000 次/用户/天）　|　本页不含任何推测性市场数字。</p></footer>
 </div>
 </body></html>

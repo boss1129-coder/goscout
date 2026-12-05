@@ -1,10 +1,11 @@
 /**
  * GoScout 服务端（零依赖，仅 Node 标准库）
  *
- * 提供三件事：
+ * 提供四件事：
  *   1. /api/search        单个关键词的真实检索（评委现场体验用）
- *   2. /api/analyze       完整分析管线：三市场检索 → 证据分级 → 直答模型判断 → 契约报告
- *   3. 静态资源托管（index.html / engine / preview / assets）
+ *   2. /api/local-probe   按市场本地语言 / 机构名定向重查本地来源（不调用模型、不改写报告）
+ *   3. /api/analyze       完整分析管线：三市场检索 → 证据分级 → 直答模型判断 → 契约报告
+ *   4. 静态资源托管（index.html / engine / preview / assets）
  *
  * 安全：
  *   - Access Secret 只从环境变量 ZHIHU_ACCESS_SECRET 读，不落盘、不回显
@@ -78,52 +79,114 @@ function pickMarkets(rawList) {
   return picked.slice(0, 3);
 }
 
+/* ------------------------------ 本地化检索模板 ------------------------------ */
+
+/**
+ * 按市场定制的「本地 / 官方」定向 query。
+ * 实测（2026-12-05）：中文与英文泛词只会命中 accio、淘宝导购、什么值得买；
+ * 换成「目标市场官方机构名 + 本地语言品类词」后，日本稳定拿到
+ * jetro.go.jp / mof.go.jp / stat.go.jp，美国拿到 usitc.gov / data.gov。
+ * 这些是市场级贸易与法规背景，不是产品级价格，报告里必须标注来源性质。
+ */
+const LOCAL_QUERY_TEMPLATES = {
+  Japan: [
+    'ジェトロ アウトドア用品 輸入 市場',
+    '財務省 貿易統計 キャンプ用品 輸入',
+    'アウトドア用品 価格 口コミ 日本 現地',
+  ],
+  Germany: [
+    'Statistisches Bundesamt Campingartikel Einfuhr',
+    'BfR CE Kennzeichnung Campingartikel Deutschland',
+    'Europäische Kommission Einfuhr Zoll Campingartikel',
+  ],
+  UnitedStates: [
+    'USITC outdoor recreation goods imports statistics',
+    'CPSC outdoor camping equipment safety standard',
+    'Census Bureau outdoor equipment retail sales',
+  ],
+};
+
+/** 未在上面的市场，退回通用官方定向词。 */
+const GENERIC_LOCAL_QUERY = '{name} {en} official import statistics government';
+
+function localQueriesFor(m, product) {
+  const fixed = LOCAL_QUERY_TEMPLATES[m.country] || [];
+  const generic = GENERIC_LOCAL_QUERY.replace('{name}', product.name || '').replace('{en}', m.en);
+  return [...fixed, generic].filter(Boolean);
+}
+
 /* ------------------------------ 证据分级 ------------------------------ */
 
 const A_HOSTS = [
   // 官方机构与法规页面
   'europa.eu', 'eur-lex.europa.eu', 'fda.gov', 'cpsc.gov', 'trade.gov', 'usitc.gov',
   'customs.gov', 'meti.go.jp', 'mhlw.go.jp', 'bfr.bund.de', 'ec.europa.eu', 'iso.org',
+  // 本轮扩充：实测能拉到的本地官方域名
+  'jetro.go.jp', 'mof.go.jp', 'stat.go.jp', 'ndl.go.jp', 'customs.go.jp',
+  'destatis.de', 'zoll.de', 'gesetze-im-internet.de', 'bundesbank.de',
+  'census.gov', 'data.gov', 'gpo.gov', 'usa.gov',
   // 零售商一手页面（商品页本身就是一手信息）
   'ebay.com', 'amazon.com', 'amazon.de', 'amazon.co.jp', 'etsy.com', 'walmart.com',
-  'otto.de', 'rakuten.co.jp', 'target.com', 'bestbuy.com',
+  'otto.de', 'rakuten.co.jp', 'target.com', 'bestbuy.com', 'rei.com', 'homedepot.com',
+];
+const A_HOST_PATTERNS = [
+  /(^|\.)gov(\.[a-z]{2})?$/,  // 各国政府
+  /\.go\.jp$/,                 // 日本中央省厅 / 官方机构
+  /\.bund\.de$/,               // 德国联邦机构
+  /\.europa\.eu$/,             // 欧盟
 ];
 const B_HOSTS = [
   'researchandmarkets.com', 'statista.com', 'mordorintelligence.com', 'grandviewresearch.com',
   'nielsen.com', 'euromonitor.com', 'gartner.com', 'idc.com', 'reuters.com', 'bloomberg.com',
   'ft.com', 'nikkei.com', 'handelsblatt.com', 'zhihu.com',
+  // 本地可信行业媒体
+  'bepal.net', 'japan.zdnet.com', 'womanslabo.com', 'ttnews.com',
+];
+const B_HOST_PATTERNS = [
+  /\.edu$/,      // 大学 / 学术机构
+  /\.ac\.jp$/,   // 日本学术机构
+  /\.ac\.uk$/,
 ];
 const C_HOSTS = [
   'accio.com', 'openpr.com', 'marketresearchupdate.com', 'factmr.com',
   'databridgemarketresearch.com', 'futuremarketinsights.com', 'imarcgroup.com',
   'reportlinker.com', 'globenewswire.com', 'alibaba.com', 'made-in-china.com',
   'smzdm.com', 'ebay.com', 'amazon.com', 'reddit.com', 'quora.com',
+  // 词典 / 翻译 / 导流站，不算证据来源
+  'linguee.com', 'linguee.de', 'dict.leo.org', 'baike.com',
 ];
 
 const hostMatch = (host, list) => list.some((d) => host === d || host.endsWith('.' + d));
 
 function gradeOf(host) {
-  if (hostMatch(host, A_HOSTS) || /(^|\.)gov(\.[a-z]{2})?$/.test(host)) return 'A';
-  if (hostMatch(host, B_HOSTS)) return 'B';
+  if (hostMatch(host, A_HOSTS) || A_HOST_PATTERNS.some((re) => re.test(host))) return 'A';
+  if (hostMatch(host, B_HOSTS) || B_HOST_PATTERNS.some((re) => re.test(host))) return 'B';
   if (hostMatch(host, C_HOSTS)) return 'C';
   return '未知';
 }
 
+/** 明确的他国 / 地区后缀，用于把「查到的其实在境外」标出来。 */
+const FOREIGN_TLDS = ['.cn', '.hk', '.tw'];
+
 /**
- * 归属地只按地理判定：
- * - 美国：.gov / .us 才算本地（.com 太泛，电商平台卖家可能在中国，不能算本地）
- * - 德国：.de；日本：.jp / .co.jp
+ * 归属地按地理判定：
+ * - 美国：.gov / .us / .edu 才算本地（.com 太泛，电商平台卖家可能在中国）
+ * - 德国：.de；日本：.jp / .co.jp / .go.jp / .ac.jp
+ * - 明确是中文 / 港澳台后缀且不属于目标市场：标 foreign，不再是 unknown
  * 电商平台商品页仍可作 A 级证据，但不计入「本地来源」。
  */
 function scopeOf(host, market) {
+  const isForeign = FOREIGN_TLDS.some((d) => host.endsWith(d)) && !market.tlds.some((d) => host.endsWith(d));
   if (market.country === 'United States') {
-    return host.endsWith('.gov') || host.endsWith('.us') ? 'local' : 'unknown';
+    if (host.endsWith('.gov') || host.endsWith('.us') || host.endsWith('.edu')) return 'local';
+    return isForeign ? 'foreign' : 'unknown';
   }
   if (market.country === 'Japan') {
-    return host.endsWith('.jp') || host.endsWith('.co.jp') ? 'local' : 'unknown';
+    if (host.endsWith('.jp')) return 'local';
+    return isForeign ? 'foreign' : 'unknown';
   }
   if (host.endsWith(market.tlds[0])) return 'local';
-  return 'unknown';
+  return isForeign ? 'foreign' : 'unknown';
 }
 
 /* ------------------------------ 知乎接口 ------------------------------ */
@@ -291,7 +354,7 @@ function buildPrompt(product, marketsWithEvidence) {
       const rows = m.evidence
         .map(
           (e, i) =>
-            `  [${i}] (${e.grade}) ${e.title}｜${e.site}｜${e.snippet.slice(0, 180)}`,
+            `  [${i}] (${e.grade}${e.market_scope === 'local' ? '/本地' : ''}) ${e.title}｜${e.site}｜${e.snippet.slice(0, 180)}`,
         )
         .join('\n');
       return `市场：${m.zh}（${m.country}）\n${rows || '  （无搜索结果）'}`;
@@ -350,18 +413,20 @@ async function runAnalysis(jobId, product) {
     const withEvidence = [];
     for (let i = 0; i < markets.length; i += 1) {
       const m = markets[i];
-      setStage('searching', 3, `${m.zh}：价格、需求、法规与社区经验`);
+      setStage('searching', 3, `${m.zh}：价格、需求、法规、本地官方背景与社区经验`);
       const q1 = `${product.name} ${m.en} price buy`;
       const q2 = `${product.name} ${m.en} market demand`;
       const q3 = `${product.name} ${m.en} regulation safety standard`;
       const q4 = `${product.name} 出海 ${m.zh} 经验`;
       const q5 = `${product.name} amazon ebay ${m.en} product page`;
+      const localQueries = localQueriesFor(m, product);
       const results = await Promise.all([
         searchGlobal(q1, 6),
         searchGlobal(q2, 6),
         searchGlobal(q3, 6),
         searchGlobal(q5, 6),
         searchZhihu(q4, 5).catch(() => ({ items: [] })),
+        ...localQueries.map((q) => searchGlobal(q, 6).catch(() => ({ items: [] }))),
       ]);
       const seen = new Set();
       const evidence = [];
@@ -381,7 +446,22 @@ async function runAnalysis(jobId, product) {
           source_origin: 'search',
         });
       }
-      withEvidence.push({ ...m, evidence: evidence.slice(0, 10) });
+      // 扩展数据面后来源变多：本地来源优先、A/B 级优先，原始顺序兜底，
+      // 再适度提高上限，避免定向检索拿到的官方源被泛词结果挤掉。
+      const GRADE_RANK = { A: 0, B: 1, C: 2, '未知': 3 };
+      const ranked = evidence
+        .map((e, idx) => ({ e, idx }))
+        .sort((x, y) => {
+          const lx = x.e.market_scope === 'local' ? 0 : 1;
+          const ly = y.e.market_scope === 'local' ? 0 : 1;
+          if (lx !== ly) return lx - ly;
+          const gx = GRADE_RANK[x.e.grade] ?? 3;
+          const gy = GRADE_RANK[y.e.grade] ?? 3;
+          if (gx !== gy) return gx - gy;
+          return x.idx - y.idx;
+        })
+        .map((x) => x.e);
+      withEvidence.push({ ...m, evidence: ranked.slice(0, 14) });
     }
 
     setStage('evidence_ready', 4, `${withEvidence.reduce((n, m) => n + m.evidence.length, 0)} 条来源`);
@@ -674,6 +754,71 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await searchGlobal(q, count);
       json(res, 200, body);
+    } catch (err) {
+      json(res, 502, { ok: false, error: String(err.message || err) });
+    }
+    return;
+  }
+
+  /**
+   * 现场重查本地来源：评委在报告页点一下，按该市场的本地语言 / 官方机构名
+   * 再跑一遍定向检索。不调用直答模型、不改写已生成的报告，只返回命中的来源。
+   * 目的是让「本地证据为零」成为可当场复核的结论，而不是写死的展示值。
+   */
+  if (pathname === '/api/local-probe' && req.method === 'POST') {
+    if (!SECRET) return json(res, 503, { ok: false, error: 'SECRET_NOT_CONFIGURED' });
+    if (rateLimited(ip)) return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '请求过于频繁，请稍后再试。' });
+
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return json(res, 400, { ok: false, error: 'BAD_BODY' });
+    }
+    const country = String(body?.country || '').trim();
+    const name = String(body?.name || '').trim().slice(0, 200);
+    const description = String(body?.description || '').trim().slice(0, 200);
+    const market = MARKET_TABLE.find((x) => x.country === country || x.zh === country || x.key === country);
+    if (!market || !name) return json(res, 400, { ok: false, error: 'BAD_MARKET_OR_PRODUCT' });
+
+    const queries = localQueriesFor(market, { name, description });
+    try {
+      const results = await Promise.all(
+        queries.map((q) => searchGlobal(q, 6).catch(() => ({ items: [] }))),
+      );
+      const seen = new Set();
+      const scanned = [];
+      for (const it of results.flatMap((r) => r.items || [])) {
+        if (!it.url || seen.has(it.url)) continue;
+        seen.add(it.url);
+        scanned.push({
+          title: it.title,
+          url: it.url,
+          site: it.site,
+          snippet: String(it.snippet || '').slice(0, 180),
+          grade: gradeOf(it.site),
+          scope: scopeOf(it.site, market),
+        });
+      }
+      const rank = { A: 0, B: 1, C: 2, '未知': 3 };
+      const items = scanned
+        .filter((x) => x.scope === 'local' || x.grade === 'A' || x.grade === 'B')
+        .sort((a, b) => {
+          const sa = a.scope === 'local' ? 0 : 1;
+          const sb = b.scope === 'local' ? 0 : 1;
+          return sa - sb || (rank[a.grade] ?? 3) - (rank[b.grade] ?? 3);
+        })
+        .slice(0, 8);
+
+      json(res, 200, {
+        ok: true,
+        country: market.zh,
+        queries,
+        scanned: scanned.length,
+        count: items.length,
+        items,
+        note: '市场级贸易 / 法规背景，非产品级价格与用户反馈',
+      });
     } catch (err) {
       json(res, 502, { ok: false, error: String(err.message || err) });
     }

@@ -92,7 +92,8 @@
     }
    ],
    "aggregatorCount": 7,
-   "localCount": 2
+   "localCount": 2,
+   "localCountV2": 0
   },
   {
    "country": "Germany",
@@ -181,7 +182,8 @@
     }
    ],
    "aggregatorCount": 7,
-   "localCount": 0
+   "localCount": 0,
+   "localCountV2": 0
   },
   {
    "country": "Japan",
@@ -270,8 +272,18 @@
     }
    ],
    "aggregatorCount": 6,
-   "localCount": 0
+   "localCount": 0,
+   "localCountV2": 0
   }
  ],
- "aggregatorPct": 67
+ "aggregatorPct": 67,
+ "localCountV2": 0,
+ "localCountV2ByMarket": {
+  "United States": 0,
+  "Germany": 0,
+  "Japan": 0
+ },
+ "baselineLabel": "首次实测基线（2026-12-05 13:15，旧口径）",
+ "scopeNote": "旧口径把 ebay.com 商品页计入「美国本地站点」（共 2 条）。2026-12-05 起按域名地理后缀判定：美国只认 .gov/.us/.edu，日本 .jp，德国 .de，因此这 2 条改记为归属不明，可确认的本地来源为 0。原始返回记录保持原样，未删改。",
+ "statNote": "67% 的分母是这 30 条原始全网搜索返回，指聚合/报告站占比；它不等于最终入选证据中 accio 系的占比（11%—57%），两者口径不同，不可混用。"
 }

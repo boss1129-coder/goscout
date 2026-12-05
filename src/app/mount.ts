@@ -12,8 +12,8 @@
  */
 
 import type { ReportView, Status } from '../contract/types.js';
-import { ACTION_PLAN, GLOBAL } from '../copy/index.js';
-import { renderReport } from '../ui/report.js';
+import { ACTION_PLAN, COVERAGE, GLOBAL } from '../copy/index.js';
+import { esc, renderReport } from '../ui/report.js';
 import { renderFailed, renderHome, renderResearching, validateHome } from '../ui/pages.js';
 import { CSS } from '../ui/css.js';
 import type { AnalyzeInput } from '../data/dataSource.js';
@@ -40,11 +40,17 @@ export interface MountHost {
   /** 渲染后把焦点放回第一个出错的输入框。 */
   focusField?(name: string): void;
   scrollToTop?(): void;
+  /** 局部回填一段 HTML，用于现场重查结果，避免整页重渲染。Node 替身可不实现。 */
+  writePanel?(selector: string, html: string): void;
+  /** 给后端请求补上网关参数（如 sharecode）；Node 替身可不实现。 */
+  apiUrl?(path: string): string;
 }
 
 export interface HostEvent {
   /** 触发元素上的 data-action 值，沿 DOM 向上查找。 */
   action?: string;
+  /** 触发元素上的 data-* 集合，用于给动作带参数（市场下标、国家名）。可选。 */
+  dataset?: Record<string, string | undefined>;
   /** 阻止默认行为，表单提交必须调用。 */
   preventDefault(): void;
 }
@@ -202,14 +208,14 @@ export function mount(host: MountHost, store: Store) {
    */
   const regenerateCopy = async (): Promise<void> => {
     if (!lastReport) return;
-    if (!document.body.dataset.source?.startsWith('real')) {
+    if (typeof document === 'undefined' || !document.body.dataset.source?.startsWith('real')) {
       host.toast?.('当前为示例模式，接入后端后可重新生成文案');
       return;
     }
     const market = lastReport.markets.find((m) => m.country === lastReport!.recommendation.country);
     host.toast?.('正在按目标市场重新生成…');
     try {
-      const res = await fetch('/api/copy', {
+      const res = await fetch(host.apiUrl?.('/api/copy') ?? '/api/copy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -229,7 +235,91 @@ export function mount(host: MountHost, store: Store) {
     }
   };
 
-  const dispatch = (action: string | undefined, ev: HostEvent): void => {
+  /* ------------------------------ 现场重查本地来源 ------------------------------ */
+
+  interface ProbeItem {
+    title?: string;
+    url?: string;
+    site?: string;
+    snippet?: string;
+    grade?: string;
+    scope?: string;
+  }
+  interface ProbePayload {
+    ok?: boolean;
+    count?: number;
+    scanned?: number;
+    queries?: string[];
+    items?: ProbeItem[];
+    note?: string;
+  }
+
+  /** 检索结果里的 URL 属不可信输入：只放行 http/https，杜绝 javascript: / data:。 */
+  const safeHref = (u: string): string => (/^https?:\/\//i.test(u) ? esc(u) : '#');
+
+  /** 同一市场同时只跑一次，避免连点重复消耗检索额度。 */
+  const probeBusy = new Set<string>();
+
+  const probeHtml = (body: ProbePayload): string => {
+    const items = (body.items ?? []).filter((x) => x.url && x.title);
+    if (!items.length) return `<p class="probe__state">${esc(COVERAGE.probeEmpty)}</p>`;
+    const qn = (body.queries ?? []).length;
+    const rows = items
+      .map((x) => {
+        const tag = x.scope === 'local' ? `<span class="probe__tag">${esc(COVERAGE.probeScopeTag)}</span>` : '';
+        const snip = x.snippet ? ` · ${esc(x.snippet.slice(0, 90))}` : '';
+        return `<li class="probe__item">
+          <a href="${safeHref(String(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>${tag}
+          <span class="probe__site">${esc(x.site ?? '')} · ${esc(x.grade ?? '')} 级${snip}</span>
+        </li>`;
+      })
+      .join('');
+    return `<p class="probe__ok">${esc(COVERAGE.probeDone(items.length))}</p>
+      <p class="probe__meta">${esc(COVERAGE.probeQueryCount(qn))}　候选 ${esc(body.scanned ?? items.length)} 条${body.note ? ' · ' + esc(body.note) : ''}</p>
+      <ul class="probe__list">${rows}</ul>`;
+  };
+
+  /**
+   * 只做一次轻量定向检索，不调用模型、不改写已生成的报告。
+   * 结果局部回填到该市场覆盖度面板的 slot，页面其余部分保持不动。
+   */
+  const localRecheck = async (ev: HostEvent): Promise<void> => {
+    const idx = String(ev.dataset?.idx ?? '');
+    const country = String(ev.dataset?.country ?? '');
+    if (!idx || !country || !lastReport) return;
+    if (typeof document === 'undefined' || !document.body.dataset.source?.startsWith('real')) {
+      host.toast?.(COVERAGE.probeSampleMode);
+      return;
+    }
+    if (probeBusy.has(idx)) return;
+    probeBusy.add(idx);
+
+    const slot = `.cov__probe-slot[data-probe-slot="${idx}"]`;
+    host.writePanel?.(slot, `<p class="probe__state">${esc(COVERAGE.probeRunning)}</p>`);
+    try {
+      const res = await fetch(host.apiUrl?.('/api/local-probe') ?? '/api/local-probe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          country,
+          name: lastReport.product.name,
+          description: lastReport.product.description,
+          price: lastReport.product.price ?? '',
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP_${res.status}`);
+      const body = (await res.json()) as ProbePayload;
+      if (!body.ok) throw new Error('PROBE_FAILED');
+      host.writePanel?.(slot, probeHtml(body));
+    } catch {
+      host.writePanel?.(slot, `<p class="probe__state">${esc(COVERAGE.probeFailed)}</p>`);
+    } finally {
+      probeBusy.delete(idx);
+    }
+  };
+
+  const dispatch = (ev: HostEvent): void => {
+    const action = ev.action;
     if (!action) return;
     switch (action) {
       case 'submit':
@@ -256,12 +346,15 @@ export function mount(host: MountHost, store: Store) {
       case 'regenerate':
         void regenerateCopy();
         return;
+      case 'local-recheck':
+        void localRecheck(ev);
+        return;
       default:
         return;
     }
   };
 
-  host.on('click', (ev) => dispatch(ev.action, ev));
+  host.on('click', (ev) => dispatch(ev));
   host.on('submit', (ev) => {
     ev.preventDefault();
     submit();

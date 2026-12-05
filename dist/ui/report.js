@@ -13,7 +13,7 @@
  *  - 角标按 badge 三态渲染，sticky 固定
  *  - 承诺类词句不得出现（脚本兜底）
  */
-import { ACTION_PLAN, BADGE, CONCLUSION_SECTIONS, COVERAGE, EVIDENCE, GLOBAL, REPORT, SCORE_DIMENSIONS, gradeLegend, } from '../copy/index.js';
+import { ACTION_PLAN, BADGE, CONCLUSION_SECTIONS, COVERAGE, EVIDENCE, GLOBAL, LOCAL_GUIDE_STEPS, LOCAL_OFFICIAL_ENTRIES, REPORT, SCORE_DIMENSIONS, gradeLegend, } from '../copy/index.js';
 /* ------------------------------ 工具 ------------------------------ */
 /** 所有外部文本一律转义：证据标题、摘要、站点都来自检索结果，属不可信输入。 */
 export function esc(value) {
@@ -204,15 +204,41 @@ function renderFacts(m, marketIdx) {
         .join('')}</ul>`;
 }
 /* ------------------------------ 覆盖度面板 ------------------------------ */
-function renderCoverage(m) {
+function renderCoverage(m, idx) {
     const c = m.evidence_coverage;
     if (!c)
         return '';
     const cell = (label, value, mod = '') => `<div class="cov__cell${mod}"><span class="cov__num">${value}</span><span class="cov__label">${esc(label)}</span></div>`;
     const localZero = c.local_sources === 0
         ? `<p class="cov__warn" data-coverage-local-zero="true">${esc(COVERAGE.localZero)}</p>`
-        : '';
+        : `<p class="cov__ok">${esc(COVERAGE.localPositive(c.local_sources))}</p>`;
     const noFacts = !c.has_facts ? `<p class="cov__warn">${esc(COVERAGE.noFacts)}</p>` : '';
+    /**
+     * 「本地证据为零」不拿数字填平，改成给一套可执行的补证方法。
+     * 默认折叠，避免把已经精简过的报告页重新拉长；评委想看时一键展开。
+     */
+    const entries = LOCAL_OFFICIAL_ENTRIES[m.country] ?? LOCAL_OFFICIAL_ENTRIES.__default__;
+    const guide = c.local_sources === 0
+        ? `<details class="cov__guide" data-coverage-guide="true">
+        <summary>${esc(COVERAGE.guideTitle)}</summary>
+        <p class="cov__guide-note">${esc(COVERAGE.guideIntro)}</p>
+        <p class="cov__guide-label">${esc(m.country_zh ?? m.country)} · ${esc(COVERAGE.guideEntriesLabel)}</p>
+        <ul class="cov__entries">${entries.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
+        <p class="cov__guide-label">${esc(COVERAGE.guideStepsLabel)}</p>
+        <ol class="cov__steps">${LOCAL_GUIDE_STEPS.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        <p class="cov__guide-disclaimer">${esc(COVERAGE.guideDisclaimer)}</p>
+      </details>`
+        : '';
+    /** 现场重查：按钮常驻，结果回填到 slot，不整页重渲染、不改写已生成的报告。 */
+    const probe = `
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>${esc(COVERAGE.probeTitle)}</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="${idx}" data-country="${esc(m.country)}">${esc(COVERAGE.probeButton)}</button>
+        </div>
+        <p class="cov__probe-note">${esc(COVERAGE.probeNote)}</p>
+        <div class="cov__probe-slot" data-probe-slot="${idx}" aria-live="polite"></div>
+      </div>`;
     return `
     <section class="cov" data-local-sources="${c.local_sources}">
       <header class="cov__head">
@@ -221,7 +247,7 @@ function renderCoverage(m) {
       <div class="cov__grid">
         ${cell(COVERAGE.fields.total, c.evidence_total)}
         ${cell(COVERAGE.fields.valid, c.valid_sources)}
- ${cell(COVERAGE.fields.a, c.grade_a)}
+        ${cell(COVERAGE.fields.a, c.grade_a)}
         ${cell(COVERAGE.fields.ab, c.grade_ab)}
         ${cell(COVERAGE.fields.local, c.local_sources, c.local_sources === 0 ? ' cov__cell--zero' : '')}
         ${cell(COVERAGE.fields.foreign, c.foreign_sources)}
@@ -230,6 +256,8 @@ function renderCoverage(m) {
       ${c.coverage_note ? `<p class="cov__note">${esc(c.coverage_note)}</p>` : ''}
       ${localZero}
       ${noFacts}
+      ${guide}
+      ${probe}
       <p class="cov__hint">${esc(COVERAGE.abHint)}</p>
       <p class="cov__disclaimer">${esc(COVERAGE.note)}</p>
     </section>`;
@@ -249,7 +277,7 @@ export function renderMarket(m, idx) {
 
       ${insufficient}
       ${renderScore(m)}
-      ${renderCoverage(m)}
+      ${renderCoverage(m, idx)}
 
       ${m.product_fit ? `<p class="market__fit"><span class="label">产品适配：</span>${esc(m.product_fit)}</p>` : ''}
       ${m.competition ? `<p class="market__comp"><span class="label">竞争：</span>${esc(m.competition)}</p>` : ''}
