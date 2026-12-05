@@ -85,6 +85,23 @@ python -m http.server 8080 --bind 127.0.0.1
 # 打开 http://127.0.0.1:8080/index.html
 ```
 
+### 启动完整后端（含真实检索与识图）
+
+```bash
+node server.mjs      # 默认 3000 端口，可用 PORT 覆盖
+```
+
+服务端读两个环境变量：
+
+| 变量 | 用途 | 缺失时行为 |
+| --- | --- | --- |
+| `ZHIHU_ACCESS_SECRET` | 知乎全网搜索鉴权 | 静态示例模式，`/api/health` 的 `secretConfigured` 为 false |
+| `GLM_API_KEY` | 智谱 GLM-4V-Flash 产品图识别（`/api/extract`） | 识图接口返回 503 提示，可继续手填表单 |
+
+Key 请在智谱开放平台「API Key」页创建**标准 API Key**（Coding Plan Key 会报 1315），只填环境变量，不进代码与仓库。
+
+---
+
 ### 直接看
 
 不想装环境，双击这些文件即可：
@@ -172,4 +189,5 @@ npm run check
 
 - 公网 Demo：https://goscout-scout.app.workbuddy.host/?sharecode=5BSDQSBELO
 - 首页 →「填入示例产品」→「开始侦察」，可走完整六步流程
+- 首页可切换「上传图片」模式：上传产品宣传图自动识别预填表单（识图由 GLM-4V-Flash 提供，需服务端配置 `GLM_API_KEY`；图片只发给识别服务，不保存、不公开）
 - 想验证接口真实性：首页点「离线调用记录」，30 条真实检索结果，链接全部可点
