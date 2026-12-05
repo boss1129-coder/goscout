@@ -171,6 +171,7 @@ background:url('assets/kanshan-idle.gif') center/contain no-repeat}
 .rec__reason{margin:8px 0 0;font-size:14px;color:#374151}
 .rec__meta{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}
 .chip{display:inline-block;background:#eef1f4;border-radius:999px;padding:3px 11px;font-size:12px;color:#475467}
+.chip--live{background:var(--a-soft);color:var(--a-deep);font-weight:600}
 .market{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
 padding:20px 22px;margin:0 0 18px;box-shadow:var(--shadow-xs)}
 .market__head{display:flex;align-items:center;gap:10px;margin-bottom:14px;

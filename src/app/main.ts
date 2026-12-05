@@ -74,6 +74,38 @@ export async function boot(): Promise<void> {
 
   // 数据源写进 dataset，截图与排障时一眼能看出这一跑用的是什么源。
   document.body.dataset.source = label;
+
+  // 记录进行中的任务，供刷新后恢复；回到首页时清除
+  if (source.kind === 'real') {
+    store.subscribe((st) => {
+      try {
+        if (st.jobId && st.input && st.phase !== 'idle') {
+          sessionStorage.setItem(
+            'goscout:job',
+            JSON.stringify({ jobId: st.jobId, input: st.input, at: Date.now() }),
+          );
+        } else if (st.phase === 'idle') {
+          sessionStorage.removeItem('goscout:job');
+        }
+      } catch {
+        /* 忽略存储异常 */
+      }
+    });
+  }
+
+  // 误刷新后恢复仍在跑的任务：只续订结果，不重新检索（不重复消耗额度）
+  if (source.kind === 'real') {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('goscout:job') || 'null') as
+        | { jobId: string; input: Record<string, unknown>; at: number }
+        | null;
+      if (saved && saved.jobId && Date.now() - saved.at < 30 * 60_000) {
+        store.resume(saved.jobId, saved.input as never);
+      }
+    } catch {
+      /* sessionStorage 不可用时忽略 */
+    }
+  }
 }
 
 if (typeof document !== 'undefined') {

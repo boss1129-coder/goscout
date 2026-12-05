@@ -351,7 +351,7 @@ export function renderActionPlan(view: ReportView): string {
       ${localized}
       <div class="plan__actions">
         <button type="button" data-action="copy-plan">${esc(ACTION_PLAN.copyPlan)}</button>
-        <button type="button" data-action="regenerate" disabled title="${esc(ACTION_PLAN.regenerateDisabledHint)}">${esc(ACTION_PLAN.regenerateCopy)}</button>
+        <button type="button" data-action="regenerate" title="按目标市场用模型重新生成一版文案">${esc(ACTION_PLAN.regenerateCopy)}</button>
       </div>
     </section>`;
 }
@@ -411,7 +411,11 @@ export function renderReport(view: ReportView): string {
       <header class="report__head">
         <h1>${esc(view.product.name)}</h1>
         <p class="muted">${esc(view.product.description)}</p>
-        <p class="muted">${esc(view.product.price ?? GLOBAL.noData)}　生成时间 ${esc(fmtTime(view.generated_at))}</p>
+        <p class="muted">${esc(view.product.price ?? GLOBAL.noData)}　生成时间 ${esc(fmtTime(view.generated_at))}${
+          view.data_source === 'live_official_search'
+            ? '　<span class="chip chip--live">本次为实时检索</span>'
+            : ''
+        }</p>
       </header>
       ${renderRecommendation(view)}
       ${renderComparison(view)}

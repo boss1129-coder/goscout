@@ -141,6 +141,42 @@ export function mount(host, store) {
         const ok = await host.copy(planToText(lastReport));
         host.toast?.(ok ? ACTION_PLAN.copied : '复制失败，请手动选择文本');
     };
+    /**
+     * 重新生成本地化文案：调用后端 /api/copy（知乎直答模型）。
+     * 静态示例模式下没有后端，给出明确提示而不是静默失败。
+     */
+    const regenerateCopy = async () => {
+        if (!lastReport)
+            return;
+        if (!document.body.dataset.source?.startsWith('real')) {
+            host.toast?.('当前为示例模式，接入后端后可重新生成文案');
+            return;
+        }
+        const market = lastReport.markets.find((m) => m.country === lastReport.recommendation.country);
+        host.toast?.('正在按目标市场重新生成…');
+        try {
+            const res = await fetch('/api/copy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: lastReport.product.name,
+                    description: lastReport.product.description,
+                    market_zh: market?.country_zh ?? lastReport.recommendation.country,
+                }),
+            });
+            if (!res.ok)
+                throw new Error(`HTTP_${res.status}`);
+            const copy = (await res.json());
+            if (!copy.title)
+                throw new Error('EMPTY');
+            lastReport = { ...lastReport, localized_copy: copy };
+            render(store.getState());
+            host.toast?.('文案已更新');
+        }
+        catch {
+            host.toast?.('重新生成失败，请稍后重试');
+        }
+    };
     const dispatch = (action, ev) => {
         if (!action)
             return;
@@ -167,8 +203,7 @@ export function mount(host, store) {
                 store.reset();
                 return;
             case 'regenerate':
-                // 没有对应接口，按钮本身是 disabled；这里兜住键盘触发。
-                host.toast?.(ACTION_PLAN.regenerateDisabledHint);
+                void regenerateCopy();
                 return;
             default:
                 return;

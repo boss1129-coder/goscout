@@ -675,6 +675,55 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pathname === '/api/copy' && req.method === 'POST') {
+    if (!SECRET) return json(res, 503, { ok: false, error: 'SECRET_NOT_CONFIGURED' });
+    if (rateLimited(ip)) return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '请求过于频繁，请稍后再试。' });
+
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return json(res, 400, { ok: false, error: 'BAD_BODY' });
+    }
+    const name = String(body?.name || '').trim();
+    const description = String(body?.description || '').trim();
+    const marketZh = String(body?.market_zh || body?.market || '').trim();
+    if (!name || !description) return json(res, 400, { ok: false, error: 'MISSING_PRODUCT' });
+
+    const langHint = { 美国: 'English', 德国: 'German', 日本: 'Japanese', 英国: 'English', 法国: 'French' }[marketZh] || 'English';
+    const prompt = `为下面这个产品写一套面向「${marketZh || '目标市场'}」的本地化文案，语言用 ${langHint}。
+产品：${name}
+卖点：${description}
+
+只输出 JSON，不要解释：
+{"language":"语言名（中文）","title":"一句商品标题，不超过 90 字符","selling_points":["3 条卖点，每条不超过 80 字符"]}
+
+要求：
+1. 只翻译和改写卖点，不要编造认证、销量、排名、获奖或任何数字。
+2. 不要写「已通过 FDA/CE 认证」这类合规结论。
+3. 用当地消费者能理解的表达，不要直译腔。`;
+
+    try {
+      const text = await askModel(prompt, 'zhida-fast-1p5', 60_000);
+      const parsed = parseJsonLoose(text);
+      const copy = {
+        language: String(parsed.language || langHint).trim(),
+        title: String(parsed.title || '').trim(),
+        selling_points: (Array.isArray(parsed.selling_points) ? parsed.selling_points : [])
+          .map((x) => String(x).trim())
+          .filter(Boolean)
+          .slice(0, 3),
+      };
+      if (!copy.title || !copy.selling_points.length) {
+        return json(res, 502, { ok: false, error: 'MODEL_BAD_OUTPUT' });
+      }
+      json(res, 200, copy);
+    } catch (err) {
+      json(res, 502, { ok: false, error: String(err.message || err) });
+    }
+    return;
+  }
+
   if (pathname === '/api/analyze' && req.method === 'POST') {
     if (!SECRET) return json(res, 503, { ok: false, error: 'SECRET_NOT_CONFIGURED' });
     if (rateLimited(ip)) return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '请求过于频繁，请稍后再试。' });

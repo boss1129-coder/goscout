@@ -90,6 +90,16 @@ export function createStore(source) {
                 return;
         }
     }
+    /** 订阅某次任务的结果流；settled 后自动退订。 */
+    function attach(jobId) {
+        unsubscribe = source.subscribe(jobId, (snap) => {
+            applyOutcome(snap.outcome, snap.jobId);
+            if (snap.settled) {
+                unsubscribe?.();
+                unsubscribe = undefined;
+            }
+        });
+    }
     return {
         getState: () => state,
         subscribe(listener) {
@@ -111,13 +121,17 @@ export function createStore(source) {
                 return;
             }
             patch({ jobId });
-            unsubscribe = source.subscribe(jobId, (snap) => {
-                applyOutcome(snap.outcome, snap.jobId);
-                if (snap.settled) {
-                    unsubscribe?.();
-                    unsubscribe = undefined;
-                }
-            });
+            attach(jobId);
+        },
+        /**
+         * 恢复一次仍在进行的任务（页面误刷新后用）。
+         * 只恢复进度与结果，不重新发起检索，避免重复消耗额度。
+         */
+        resume(jobId, input) {
+            unsubscribe?.();
+            state = { ...initialState(), phase: 'running', input, jobId };
+            emit();
+            attach(jobId);
         },
         /** 错误态「重试」：沿用同一份输入重新发起，不要求用户重填表单。 */
         async retry() {
