@@ -298,4 +298,27 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .home,.rs,.failed,.planpage,.report{box-shadow:none}
   .case-strip__item,.market,.viz,.cov{break-inside:avoid}
 }
+/* 页内导航：横向可滚，长报告也能一步跳到目标章节 */
+.report__nav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding:8px 2px;
+position:sticky;top:0;z-index:20;background:var(--bg);
+box-shadow:0 4px 12px -8px rgba(16,24,40,.35);
+border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.report__nav::-webkit-scrollbar{display:none}
+.report__nav a{flex:none;font-size:12.5px;color:#475467;text-decoration:none;
+background:#f1f4f3;border:1px solid var(--line);border-radius:99px;padding:5px 12px;white-space:nowrap}
+.report__nav a:hover{background:var(--a-soft);border-color:var(--a-line);color:var(--a-deep)}
+.market{scroll-margin-top:64px}
+.plan,.rec,.viz{scroll-margin-top:64px}
+
+/* 证据折叠：默认只露 2 条 */
+.ev__more{margin-top:10px}
+.ev__more>summary{cursor:pointer;font-size:13px;color:var(--a-deep);font-weight:600;
+background:var(--a-soft);border:1px solid var(--a-line);border-radius:var(--r-sm);
+padding:8px 12px;list-style:none}
+.ev__more>summary::-webkit-details-marker{display:none}
+.ev__more>summary::before{content:"▸ ";color:var(--a)}
+.ev__more[open]>summary::before{content:"▾ "}
+.ev__more>summary:hover{background:#dff0e8}
+.ev__more .ev__list{margin-top:10px}
+
 `;

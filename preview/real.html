@@ -288,6 +288,29 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .home,.rs,.failed,.planpage,.report{box-shadow:none}
   .case-strip__item,.market,.viz,.cov{break-inside:avoid}
 }
+/* 页内导航：横向可滚，长报告也能一步跳到目标章节 */
+.report__nav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding:8px 2px;
+position:sticky;top:0;z-index:20;background:var(--bg);
+box-shadow:0 4px 12px -8px rgba(16,24,40,.35);
+border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.report__nav::-webkit-scrollbar{display:none}
+.report__nav a{flex:none;font-size:12.5px;color:#475467;text-decoration:none;
+background:#f1f4f3;border:1px solid var(--line);border-radius:99px;padding:5px 12px;white-space:nowrap}
+.report__nav a:hover{background:var(--a-soft);border-color:var(--a-line);color:var(--a-deep)}
+.market{scroll-margin-top:64px}
+.plan,.rec,.viz{scroll-margin-top:64px}
+
+/* 证据折叠：默认只露 2 条 */
+.ev__more{margin-top:10px}
+.ev__more>summary{cursor:pointer;font-size:13px;color:var(--a-deep);font-weight:600;
+background:var(--a-soft);border:1px solid var(--a-line);border-radius:var(--r-sm);
+padding:8px 12px;list-style:none}
+.ev__more>summary::-webkit-details-marker{display:none}
+.ev__more>summary::before{content:"▸ ";color:var(--a)}
+.ev__more[open]>summary::before{content:"▾ "}
+.ev__more>summary:hover{background:#dff0e8}
+.ev__more .ev__list{margin-top:10px}
+
 </style>
 <style>.page-label{padding-top:28px;border-top:2px solid #c9d2da;margin-top:0;font-weight:600}
 section[data-file]{padding-bottom:16px}</style></head>
@@ -302,8 +325,9 @@ section[data-file]{padding-bottom:16px}</style></head>
         <p class="muted">旅行便携、无需插电、手压萃取</p>
         <p class="muted">199 CNY　生成时间 2026-12-04 20:23　<span class="chip chip--live">本次为实时检索</span></p>
       </header>
+      <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
-    <section class="rec">
+    <section class="rec" id="rec">
       <div class="rec__head">
         <h2>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
@@ -316,7 +340,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       </p>
     </section>
       
-    <section class="viz" data-viz="comparison">
+    <section class="viz" id="cmp" data-viz="comparison">
       <div class="viz__head">
         <span class="viz__title">三市场横向对比</span>
         <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
@@ -358,7 +382,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       </div>
     </section>
       <section class="markets" data-count="3">
-    <article class="market" data-country="United States">
+    <article class="market" id="m-0" data-country="United States">
       <header class="market__head">
         <h3>美国</h3>
         <span class="chip">证据充分度：中</span>
@@ -469,7 +493,8 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-0-0" data-grade="A">
       <div class="ev__head">
         <span class="grade grade--A">A 较强证据</span>
@@ -494,7 +519,10 @@ section[data-file]{padding-bottom:16px}</style></head>
            <p>索引时间 2026-11-06（索引时间，非发布日期）</p>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-0-2" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -509,9 +537,10 @@ section[data-file]{padding-bottom:16px}</style></head>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
     </li></ol>
+    </details>
       </section>
     </article>
-    <article class="market" data-country="Germany">
+    <article class="market" id="m-1" data-country="Germany">
       <header class="market__head">
         <h3>德国</h3>
         <span class="chip">证据充分度：中</span>
@@ -650,7 +679,7 @@ section[data-file]{padding-bottom:16px}</style></head>
     </li></ol>
       </section>
     </article>
-    <article class="market" data-country="Japan">
+    <article class="market" id="m-2" data-country="Japan">
       <header class="market__head">
         <h3>日本</h3>
         <span class="chip">证据充分度：低</span>
@@ -798,7 +827,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       <ul><li><strong>Germany</strong>：本次检索未获得本地一手零售或品牌来源，证据强度低，建议补充本地调研后再评估</li><li><strong>Japan</strong>：日语检索返回结果极少，未获得本地一手来源，且该品类型号竞争密集，不建议作为首站</li></ul>
     </section>
       
-    <section class="plan">
+    <section class="plan" id="plan">
       <h3>7 日低成本验证计划</h3>
       <ol class="steps">
       <li class="step" data-day="1">
@@ -869,8 +898,9 @@ section[data-file]{padding-bottom:16px}</style></head>
         <p class="muted">不锈钢/PP 材质，2L 容量，循环过滤、静音泵、部分型号支持无线充电</p>
         <p class="muted">199 CNY　生成时间 2026-12-04 20:23　<span class="chip chip--live">本次为实时检索</span></p>
       </header>
+      <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
-    <section class="rec">
+    <section class="rec" id="rec">
       <div class="rec__head">
         <h2>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
@@ -883,7 +913,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       </p>
     </section>
       
-    <section class="viz" data-viz="comparison">
+    <section class="viz" id="cmp" data-viz="comparison">
       <div class="viz__head">
         <span class="viz__title">三市场横向对比</span>
         <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
@@ -925,7 +955,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       </div>
     </section>
       <section class="markets" data-count="3">
-    <article class="market" data-country="United States">
+    <article class="market" id="m-0" data-country="United States">
       <header class="market__head">
         <h3>美国</h3>
         <span class="chip">证据充分度：低</span>
@@ -1036,7 +1066,8 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-0-0" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1058,7 +1089,10 @@ section[data-file]{padding-bottom:16px}</style></head>
       <p class="ev__supports"><span class="label">支持的结论：</span>B2B 规格页列出了自动宠物饮水器的参数结构，可用于判断品类的基本配置维度</p>
       <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-0-2" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1073,9 +1107,10 @@ section[data-file]{padding-bottom:16px}</style></head>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
     </li></ol>
+    </details>
       </section>
     </article>
-    <article class="market" data-country="Germany">
+    <article class="market" id="m-1" data-country="Germany">
       <header class="market__head">
         <h3>德国</h3>
         <span class="chip">证据充分度：中</span>
@@ -1186,7 +1221,8 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-1-0" data-grade="B">
       <div class="ev__head">
         <span class="grade grade--B">B 中等证据</span>
@@ -1214,7 +1250,10 @@ section[data-file]{padding-bottom:16px}</style></head>
            <p>索引时间 2024-06-13（索引时间，非发布日期）</p>
          </details></p>
       <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-1-2" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1229,9 +1268,10 @@ section[data-file]{padding-bottom:16px}</style></head>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
     </li></ol>
+    </details>
       </section>
     </article>
-    <article class="market" data-country="Japan">
+    <article class="market" id="m-2" data-country="Japan">
       <header class="market__head">
         <h3>日本</h3>
         <span class="chip">证据充分度：中</span>
@@ -1342,7 +1382,8 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-2-0" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1367,7 +1408,10 @@ section[data-file]{padding-bottom:16px}</style></head>
            <p>索引时间 2026-08-04（索引时间，非发布日期）</p>
          </details></p>
       <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-2-2" data-grade="B">
       <div class="ev__head">
         <span class="grade grade--B">B 中等证据</span>
@@ -1379,6 +1423,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
       <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
     </li></ol>
+    </details>
       </section>
     </article></section>
       
@@ -1387,7 +1432,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       <ul><li><strong>Germany</strong>：德语本地检索返回猫粮、保险、语法与词典条目，未获得任何德国本地宠物饮水机来源，不具备判断基础</li><li><strong>United States</strong>：供应链侧记录完整，但本次未取得任何零售平台一手商品页，全部证据为聚合站与 B2B 站，不足以支撑结论</li></ul>
     </section>
       
-    <section class="plan">
+    <section class="plan" id="plan">
       <h3>7 日低成本验证计划</h3>
       <ol class="steps">
       <li class="step" data-day="1">
@@ -1458,8 +1503,9 @@ section[data-file]{padding-bottom:16px}</style></head>
         <p class="muted">304/316 不锈钢双层真空，500ml，旋盖防漏，可选弹跳吸管款</p>
         <p class="muted">89 CNY　生成时间 2026-12-04 20:23　<span class="chip chip--live">本次为实时检索</span></p>
       </header>
+      <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
-    <section class="rec">
+    <section class="rec" id="rec">
       <div class="rec__head">
         <h2>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
@@ -1472,7 +1518,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       </p>
     </section>
       
-    <section class="viz" data-viz="comparison">
+    <section class="viz" id="cmp" data-viz="comparison">
       <div class="viz__head">
         <span class="viz__title">三市场横向对比</span>
         <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
@@ -1514,7 +1560,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       </div>
     </section>
       <section class="markets" data-count="3">
-    <article class="market" data-country="United States">
+    <article class="market" id="m-0" data-country="United States">
       <header class="market__head">
         <h3>美国</h3>
         <span class="chip">证据充分度：低</span>
@@ -1625,7 +1671,8 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-0-0" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1653,7 +1700,10 @@ section[data-file]{padding-bottom:16px}</style></head>
            <p>索引时间 2026-04-09（索引时间，非发布日期）</p>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-0-2" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1668,9 +1718,10 @@ section[data-file]{padding-bottom:16px}</style></head>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
     </li></ol>
+    </details>
       </section>
     </article>
-    <article class="market" data-country="Germany">
+    <article class="market" id="m-1" data-country="Germany">
       <header class="market__head">
         <h3>德国</h3>
         <span class="chip">证据充分度：中</span>
@@ -1781,7 +1832,8 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-1-0" data-grade="B">
       <div class="ev__head">
         <span class="grade grade--B">B 中等证据</span>
@@ -1803,7 +1855,10 @@ section[data-file]{padding-bottom:16px}</style></head>
       <p class="ev__supports"><span class="label">支持的结论：</span>中文百科条目记载膳魔师品牌起源于 1904 年的德国柏林，是该品类的历史源头品牌</p>
       <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-1-2" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1818,9 +1873,10 @@ section[data-file]{padding-bottom:16px}</style></head>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
     </li></ol>
+    </details>
       </section>
     </article>
-    <article class="market" data-country="Japan">
+    <article class="market" id="m-2" data-country="Japan">
       <header class="market__head">
         <h3>日本</h3>
         <span class="chip">证据充分度：低</span>
@@ -1931,7 +1987,8 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-2-0" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1956,7 +2013,10 @@ section[data-file]{padding-bottom:16px}</style></head>
       <p class="ev__supports"><span class="label">支持的结论：</span>B2B 平台列出了双层真空保温瓶的 FOB 报价，可用于判断采购成本区间</p>
       <p class="ev__meta"><span class="ev__date muted">采集日期：日期未知</span></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-2-2" data-grade="C">
       <div class="ev__head">
         <span class="grade grade--C">C 用户声音</span>
@@ -1971,6 +2031,7 @@ section[data-file]{padding-bottom:16px}</style></head>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
     </li></ol>
+    </details>
       </section>
     </article></section>
       
@@ -1979,7 +2040,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       <ul><li><strong>Germany</strong>：5 次检索全部落在词典站、中文百科、聚合站与新闻通稿，零本地零售来源；德国是该品类发源地，零命中说明通道失效</li><li><strong>Japan</strong>：5 次检索返回南非与美国零售站，日本本地来源为零；日语市场限定几乎未生效</li></ul>
     </section>
       
-    <section class="plan">
+    <section class="plan" id="plan">
       <h3>7 日低成本验证计划</h3>
       <ol class="steps">
       <li class="step" data-day="1">

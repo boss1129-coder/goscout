@@ -288,6 +288,29 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .home,.rs,.failed,.planpage,.report{box-shadow:none}
   .case-strip__item,.market,.viz,.cov{break-inside:avoid}
 }
+/* 页内导航：横向可滚，长报告也能一步跳到目标章节 */
+.report__nav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding:8px 2px;
+position:sticky;top:0;z-index:20;background:var(--bg);
+box-shadow:0 4px 12px -8px rgba(16,24,40,.35);
+border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.report__nav::-webkit-scrollbar{display:none}
+.report__nav a{flex:none;font-size:12.5px;color:#475467;text-decoration:none;
+background:#f1f4f3;border:1px solid var(--line);border-radius:99px;padding:5px 12px;white-space:nowrap}
+.report__nav a:hover{background:var(--a-soft);border-color:var(--a-line);color:var(--a-deep)}
+.market{scroll-margin-top:64px}
+.plan,.rec,.viz{scroll-margin-top:64px}
+
+/* 证据折叠：默认只露 2 条 */
+.ev__more{margin-top:10px}
+.ev__more>summary{cursor:pointer;font-size:13px;color:var(--a-deep);font-weight:600;
+background:var(--a-soft);border:1px solid var(--a-line);border-radius:var(--r-sm);
+padding:8px 12px;list-style:none}
+.ev__more>summary::-webkit-details-marker{display:none}
+.ev__more>summary::before{content:"▸ ";color:var(--a)}
+.ev__more[open]>summary::before{content:"▾ "}
+.ev__more>summary:hover{background:#dff0e8}
+.ev__more .ev__list{margin-top:10px}
+
 </style>
 <style>
 /* 仅预览页特有：分隔线与标签。页面壳样式已并入共享 CSS，禁止在此重复定义。 */
@@ -713,8 +736,9 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         <p class="muted">旅行便携、无需插电、手压萃取</p>
         <p class="muted">199 CNY　生成时间 2026-12-03 20:00</p>
       </header>
+      <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
-    <section class="rec">
+    <section class="rec" id="rec">
       <div class="rec__head">
         <h2>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
@@ -727,7 +751,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       </p>
     </section>
       
-    <section class="viz" data-viz="comparison">
+    <section class="viz" id="cmp" data-viz="comparison">
       <div class="viz__head">
         <span class="viz__title">三市场横向对比</span>
         <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
@@ -769,7 +793,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       </div>
     </section>
       <section class="markets" data-count="3">
-    <article class="market" data-country="United States">
+    <article class="market" id="m-0" data-country="United States">
       <header class="market__head">
         <h3>美国</h3>
         <span class="chip">证据充分度：中</span>
@@ -880,7 +904,8 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
 
       <section class="evidence">
         <h4>来源证据（3 条，有效 3 条）</h4>
-        <ol class="ev__list">
+        
+    <ol class="ev__list">
     <li class="ev" id="ev-0-0" data-grade="A">
       <div class="ev__head">
         <span class="grade grade--A">A 较强证据</span>
@@ -908,7 +933,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
            <p>索引时间 2026-10-08（索引时间，非发布日期）</p>
          </details></p>
       <p class="ev__legend">论坛与社交平台个体观点，不代表整体</p>
-    </li>
+    </li></ol>
+    <details class="ev__more">
+      <summary>展开其余 1 条来源证据</summary>
+      <ol class="ev__list">
     <li class="ev" id="ev-0-2" data-grade="B">
       <div class="ev__head">
         <span class="grade grade--B">B 中等证据</span>
@@ -923,9 +951,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
          </details></p>
       <p class="ev__legend">可信行业媒体、研究机构，或多个独立来源一致</p>
     </li></ol>
+    </details>
       </section>
     </article>
-    <article class="market" data-country="Germany">
+    <article class="market" id="m-1" data-country="Germany">
       <header class="market__head">
         <h3>德国</h3>
         <span class="chip">证据充分度：中</span>
@@ -1067,7 +1096,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
     </li></ol>
       </section>
     </article>
-    <article class="market" data-country="Japan">
+    <article class="market" id="m-2" data-country="Japan">
       <header class="market__head">
         <h3>日本</h3>
         <span class="chip">证据充分度：不足</span>
@@ -1212,7 +1241,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <ul><li><strong>Germany</strong>：可行但低价带已被白牌占据，需先完成合规与材质说明，启动周期更长，建议作为第二站</li><li><strong>Japan</strong>：本次公开资料不足，无法判断价位与竞争，不建议作为首站</li></ul>
     </section>
       
-    <section class="plan">
+    <section class="plan" id="plan">
       <h3>7 日低成本验证计划</h3>
       <ol class="steps">
       <li class="step" data-day="1">

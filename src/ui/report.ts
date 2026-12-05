@@ -78,7 +78,7 @@ function renderRecommendation(view: ReportView): string {
   const target = view.markets.find((m) => m.country === rec.country || m.country_zh === rec.country);
   const zh = target?.country_zh ?? rec.country;
   return `
-    <section class="rec">
+    <section class="rec" id="rec">
       <div class="rec__head">
         <h2>${esc(REPORT.recommendTitle)}</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
@@ -142,6 +142,33 @@ function renderScore(m: MarketView): string {
 
 function evidenceId(marketIdx: number, evIdx: number): string {
   return `ev-${marketIdx}-${evIdx}`;
+}
+
+/**
+ * 证据列表：默认只展开前 2 条，其余收进折叠区。
+ * 三个市场各 10 条时页面会很长，评委更需要「结论优先」而不是一屏证据。
+ */
+function renderEvidenceList(list: Evidence[], marketIdx: number): string {
+  const PREVIEW = 2;
+  if (list.length <= PREVIEW) {
+    return `<ol class="ev__list">${list
+      .map((e, i) => renderEvidenceItem(e, marketIdx, i))
+      .join('')}</ol>`;
+  }
+  const head = list
+    .slice(0, PREVIEW)
+    .map((e, i) => renderEvidenceItem(e, marketIdx, i))
+    .join('');
+  const rest = list
+    .slice(PREVIEW)
+    .map((e, i) => renderEvidenceItem(e, marketIdx, i + PREVIEW))
+    .join('');
+  return `
+    <ol class="ev__list">${head}</ol>
+    <details class="ev__more">
+      <summary>展开其余 ${list.length - PREVIEW} 条来源证据</summary>
+      <ol class="ev__list">${rest}</ol>
+    </details>`;
 }
 
 function renderEvidenceItem(e: Evidence, marketIdx: number, evIdx: number): string {
@@ -249,7 +276,7 @@ export function renderMarket(m: MarketView, idx: number): string {
     : '';
 
   return `
-    <article class="market" data-country="${esc(m.country)}">
+    <article class="market" id="m-${idx}" data-country="${esc(m.country)}">
       <header class="market__head">
         <h3>${esc(m.country_zh ?? m.country)}</h3>
         <span class="chip">${esc(REPORT.evidenceStrengthLabel(m.evidence_strength))}</span>
@@ -290,9 +317,7 @@ export function renderMarket(m: MarketView, idx: number): string {
         <h4>来源证据（${m.evidence.length} 条，有效 ${m.validEvidenceCount} 条）</h4>
         ${
           m.evidence.length
-            ? `<ol class="ev__list">${m.evidence
-                .map((e, i) => renderEvidenceItem(e, idx, i))
-                .join('')}</ol>`
+            ? renderEvidenceList(m.evidence, idx)
             : `<p class="muted">${esc(GLOBAL.noData)}</p>`
         }
       </section>
@@ -345,7 +370,7 @@ export function renderActionPlan(view: ReportView): string {
     : '';
 
   return `
-    <section class="plan">
+    <section class="plan" id="plan">
       <h3>${esc(ACTION_PLAN.title)}</h3>
       <ol class="steps">${rows}</ol>
       ${localized}
@@ -354,6 +379,19 @@ export function renderActionPlan(view: ReportView): string {
         <button type="button" data-action="regenerate" title="按目标市场用模型重新生成一版文案">${esc(ACTION_PLAN.regenerateCopy)}</button>
       </div>
     </section>`;
+}
+
+/* ------------------------------ 页内导航 ------------------------------ */
+
+/** 报告很长，给一条可跳转的导航条，评委不用一路滚。 */
+function renderReportNav(view: ReportView): string {
+  const links = [
+    '<a href="#rec">推荐结论</a>',
+    view.markets.length > 1 ? '<a href="#cmp">三市场对比</a>' : '',
+    ...view.markets.map((m, i) => `<a href="#m-${i}">${esc(m.country_zh ?? m.country)}</a>`),
+    view.action_plan.length ? '<a href="#plan">7 日计划</a>' : '',
+  ].filter(Boolean);
+  return `<nav class="report__nav" aria-label="报告章节">${links.join('')}</nav>`;
 }
 
 /* ------------------------------ 横向对比可视化 ------------------------------ */
@@ -385,7 +423,7 @@ function renderComparison(view: ReportView): string {
     .join('');
 
   return `
-    <section class="viz" data-viz="comparison">
+    <section class="viz" id="cmp" data-viz="comparison">
       <div class="viz__head">
         <span class="viz__title">三市场横向对比</span>
         <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
@@ -417,6 +455,7 @@ export function renderReport(view: ReportView): string {
             : ''
         }</p>
       </header>
+      ${renderReportNav(view)}
       ${renderRecommendation(view)}
       ${renderComparison(view)}
       <section class="markets" data-count="${view.markets.length}">${cards}</section>
