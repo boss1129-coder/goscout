@@ -5,7 +5,7 @@
  * 所以挂载逻辑可以在 Node 下用替身测试，不引 jsdom。
  */
 
-import type { HostEvent, MountHost } from './mount.js';
+import type { HostEvent, MountHost, UploadFeedback } from './mount.js';
 
 /** 沿 DOM 向上找最近的 data-action，返回元素本身以便读取它的 data-* 参数。 */
 function findActionEl(start: EventTarget | null): HTMLElement | null {
@@ -56,6 +56,35 @@ export function createBrowserHost(root: HTMLElement): MountHost {
         price: get('price'),
         consideredMarkets: get('consideredMarkets'),
       };
+    },
+
+    /** 读文件框里的第一个文件。非 file 输入或无选择返回 undefined。 */
+    readFile(selector) {
+      const el = root.querySelector(selector) as HTMLInputElement | null;
+      if (!el || el.type !== 'file') return undefined;
+      return el.files?.[0];
+    },
+
+    /** 把识图进度画到上传区。全部走 data-* 钩子，不依赖具体结构。 */
+    setUploadFeedback(state: UploadFeedback) {
+      const status = root.querySelector('[data-upload-status]');
+      const preview = root.querySelector('[data-upload-preview]') as HTMLElement | null;
+      const img = root.querySelector('[data-preview-img]') as HTMLImageElement | null;
+      const result = root.querySelector('[data-upload-result]') as HTMLElement | null;
+
+      if (status) {
+        status.textContent = state.message;
+        status.className = `upload__status upload__status--${state.kind}`;
+      }
+      if (preview) {
+        const show = Boolean(state.previewUrl);
+        preview.hidden = !show;
+        if (show && img) img.src = state.previewUrl as string;
+      }
+      if (result) {
+        result.textContent = state.summary || '';
+        result.hidden = !state.summary;
+      }
     },
 
     async copy(text) {

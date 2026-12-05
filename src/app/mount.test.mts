@@ -23,7 +23,7 @@ const flush = async () => { for (let i = 0; i < 30; i += 1) await Promise.resolv
 
 /** 最小 DOM 替身：记录 innerHTML 与副作用调用。 */
 function createFakeHost(formValues: Record<string, string> = {}) {
-  const handlers: Partial<Record<'click' | 'submit', (ev: HostEvent) => void>> = {};
+  const handlers: Partial<Record<'click' | 'submit' | 'change', (ev: HostEvent) => void>> = {};
   const log = { toasts: [] as string[], copied: [] as string[], focused: [] as string[], scrolled: 0, styles: 0 };
   const host: MountHost = {
     root: { innerHTML: '' },
@@ -35,7 +35,7 @@ function createFakeHost(formValues: Record<string, string> = {}) {
     focusField(n) { log.focused.push(n); },
     scrollToTop() { log.scrolled += 1; },
   };
-  const fire = (action: string, type: 'click' | 'submit' = 'click') => {
+  const fire = (action: string, type: 'click' | 'submit' | 'change' = 'click') => {
     let prevented = false;
     handlers[type]?.({ action, preventDefault: () => { prevented = true; } });
     return prevented;

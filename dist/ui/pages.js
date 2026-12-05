@@ -24,6 +24,7 @@ export function validateHome(p) {
 }
 export function renderHome(state = { product: {}, errors: [] }) {
     const p = state.product;
+    const mode = state.mode ?? 'form';
     const errOf = (f) => state.errors.find((e) => e.field === f)?.message;
     const field = (key, input, extraClass = '') => {
         const conf = HOME.fields[key];
@@ -62,6 +63,20 @@ export function renderHome(state = { product: {}, errors: [] }) {
         </div>
       </header>
 
+      <div class="home__modes" role="tablist" aria-label="输入方式">
+        <button type="button" role="tab" data-action="mode-form"
+          aria-selected="${mode === 'form'}" class="${mode === 'form' ? 'is-active' : ''}">
+          填写表单
+        </button>
+        <button type="button" role="tab" data-action="mode-image"
+          aria-selected="${mode === 'image'}" class="${mode === 'image' ? 'is-active' : ''}">
+          上传图片
+        </button>
+      </div>
+      <p class="home__mode-note">${mode === 'image'
+        ? '先上传产品宣传图，识别后会自动填入表单；以表单内容为准，可继续修改。'
+        : '按文字填写产品信息；末尾可选上传图片辅助补充卖点。'}</p>
+
       <form class="home__form" data-form="product" novalidate>
         <div class="home__grid">
           ${field('name', `<input id="f-name" name="name" type="text" maxlength="${INPUT_MAX_LENGTH}"
@@ -73,9 +88,17 @@ export function renderHome(state = { product: {}, errors: [] }) {
           ${field('consideredMarkets', `<input id="f-markets" name="consideredMarkets" type="text"
               value="${esc((p.considered_markets ?? []).join('、'))}"
               placeholder="${esc(HOME.fields.consideredMarkets.placeholder)}" />`)}
-          <div class="field field--full field--notice">
-            <label>${esc(HOME.fields.image.label)}</label>
-            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；上传的图片不会公开。</p>
+          <div class="field field--full field--upload" data-upload-zone>
+            <label for="f-image">${mode === 'image'
+        ? '上传产品宣传图或详情页截图（必选）'
+        : '可选：上传图片辅助识别'}</label>
+            <input id="f-image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-action="pick-image" />
+            <p class="field__note">${esc(HOME.fields.image.note)}</p>
+            <div class="upload__status" data-upload-status aria-live="polite"></div>
+            <div class="upload__preview" data-upload-preview hidden>
+              <img alt="产品图预览" data-preview-img />
+              <div class="upload__result" data-upload-result></div>
+            </div>
           </div>
         </div>
 

@@ -28,7 +28,7 @@ export const HOME = {
         name: { label: '产品名称（必填）', placeholder: '便携式咖啡器具' },
         description: { label: '产品特点（必填）', placeholder: '旅行便携、无需插电、手压萃取' },
         price: { label: '售价与币种（选填）', placeholder: '199 CNY' },
-        image: { label: '产品图片（选填）', note: '仅用于辅助识别品类，不会公开' },
+        image: { label: '产品宣传图（选填）', note: '上传宣传图或详情页截图，识别后只预填空字段，已填内容不会被覆盖；图片只发给识别服务，不保存、不公开。未配置识图服务时可继续手填。' },
         consideredMarkets: { label: '已考虑的市场（选填）', placeholder: '美国、德国' },
     },
     validation: {

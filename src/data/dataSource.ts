@@ -16,6 +16,12 @@ export interface AnalyzeInput {
   description: string;
   price?: string;
   considered_markets?: string[];
+  /**
+   * 识图得到、表单装不下的补充信息（材质/规格/认证/场景等）。
+   * 由后端分析模型作为辅助参考，优先级低于上面的表单字段；
+   * 不作为检索证据、不参与评分、不进结果 JSON。
+   */
+  image_supplement?: string[];
 }
 
 /** 一次订阅推送的快照。页面只读 outcome.kind 分流。 */

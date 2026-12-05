@@ -14,6 +14,7 @@ import { ACTION_PLAN, COVERAGE, GLOBAL } from '../copy/index.js';
 import { esc, renderReport } from '../ui/report.js';
 import { renderFailed, renderHome, renderResearching, validateHome } from '../ui/pages.js';
 import { CSS } from '../ui/css.js';
+import { checkImageFile, extractFromImage, mergeIntoForm, } from '../data/extract.js';
 /**
  * store 的 ProgressState 是派生态（totalSteps / percent），
  * pages.ts 的渲染函数要的是契约原型 Status，这里做一次转换。
@@ -66,7 +67,7 @@ export function planToText(view) {
 /* ------------------------------ 挂载 ------------------------------ */
 export function mount(host, store) {
     host.injectStyle?.(CSS);
-    let form = { product: {}, errors: [] };
+    let form = { product: {}, errors: [], mode: 'form' };
     /** 最近一次可渲染的报告，复制计划时要用。 */
     let lastReport;
     const render = (state) => {
@@ -75,6 +76,7 @@ export function mount(host, store) {
                 host.root.innerHTML = renderHome({
                     product: form.product,
                     errors: form.errors,
+                    mode: form.mode,
                 });
                 if (form.errors.length)
                     host.focusField?.(form.errors[0].field);
@@ -115,13 +117,18 @@ export function mount(host, store) {
             considered_markets: parseMarkets(raw.consideredMarkets),
         };
         const errors = validateHome(product);
-        form = { product, errors };
+        // 重建表单态时保留识图模式与补充信息，否则 image_supplement 会在提交前被丢掉。
+        form = { product, errors, mode: form.mode, imageSupplement: form.imageSupplement };
         if (errors.length) {
             render(store.getState());
             return;
         }
         // 校验通过即启动，不再要求二次确认：验收要求「从填完到启动只允许 1 次操作」。
-        void store.start(product);
+        const supplement = (form.imageSupplement ?? []).slice(0, 8);
+        void store.start({
+            ...product,
+            ...(supplement.length ? { image_supplement: supplement } : {}),
+        });
     };
     const fillExample = () => {
         form = {
@@ -132,8 +139,96 @@ export function mount(host, store) {
                 considered_markets: [],
             },
             errors: [],
+            mode: 'form',
+            imageSupplement: [],
         };
         render(store.getState());
+    };
+    /* ------------------------------ 产品图识别（12/05 B 提交，合并进主线） ------------------------------ */
+    /** objectURL 换图时释放，避免内存里堆积大图。 */
+    let lastPreviewUrl = '';
+    /**
+     * 选图 → 后端识图 → 只预填空字段。
+     * 约束：不覆盖用户已填内容；失败不阻断主流程；图片不进 store、不进结果 JSON。
+     */
+    const handleImagePick = async (file) => {
+        const bad = checkImageFile(file);
+        if (bad) {
+            host.setUploadFeedback?.({ kind: 'error', message: bad });
+            return;
+        }
+        let previewUrl = '';
+        try {
+            if (lastPreviewUrl)
+                URL.revokeObjectURL(lastPreviewUrl);
+            previewUrl = URL.createObjectURL(file);
+            lastPreviewUrl = previewUrl;
+        }
+        catch {
+            /* 预览失败不影响识别 */
+        }
+        const reading = {
+            kind: 'reading',
+            message: '正在识别图片内容…',
+            previewUrl,
+        };
+        host.setUploadFeedback?.(reading);
+        // 部署网关要求同源接口也带 sharecode；本地直连时退化为 /api/extract。
+        const out = await extractFromImage(file, {
+            endpoint: host.apiUrl?.('/api/extract') ?? '/api/extract',
+        });
+        if (!out.ok) {
+            host.setUploadFeedback?.({
+                kind: 'error',
+                message: out.error || '识别失败，请改用手填',
+                previewUrl,
+            });
+            return;
+        }
+        const f = out.fields;
+        const merged = mergeIntoForm({
+            name: form.product.name ?? '',
+            description: form.product.description ?? '',
+            price: form.product.price ?? '',
+        }, f);
+        // 表单里没有品类/卖点字段，把它们与 supplement 一起作为「图片补充信息」
+        // 交给分析模型参考；不塞进 AnalyzeInput 的未知字段，也不参与评分。
+        const extra = [
+            ...(f.category ? [`品类：${f.category}`] : []),
+            ...f.sellingPoints.map((s) => `卖点：${s}`),
+            ...(f.supplement ?? []),
+        ].filter(Boolean);
+        const supplement = Array.from(new Set(extra)).slice(0, 8);
+        form = {
+            ...form,
+            errors: form.errors.filter((e) => !['name', 'description'].includes(e.field)),
+            product: { ...form.product, ...merged },
+            imageSupplement: supplement,
+        };
+        const got = [f.name, f.description, f.price, f.category].filter(Boolean).length;
+        const parts = [
+            f.name && `名称「${f.name}」`,
+            f.price && `售价「${f.price}」`,
+            f.category && `品类「${f.category}」`,
+            f.sellingPoints.length ? `${f.sellingPoints.length} 条卖点` : '',
+            (f.supplement?.length ?? 0) ? `另识别 ${f.supplement.length} 条补充信息` : '',
+        ].filter(Boolean);
+        const feedback = {
+            kind: got === 0 ? 'error' : 'done',
+            message: got === 0 ? '图上未识别到产品信息，请改用手填' : '已识别并预填，可直接修改',
+            previewUrl,
+            summary: got === 0 ? '' : parts.join(' · '),
+        };
+        host.setUploadFeedback?.(feedback);
+        // image 模式识别完成后切回表单，让用户确认/修改预填内容；识别只做预填，不直接提交。
+        const needsRender = form.mode === 'image';
+        if (needsRender)
+            form = { ...form, mode: 'form' };
+        if (needsRender) {
+            render(store.getState());
+            // 整页重渲染会清空上传区，把反馈与预览回填回去。
+            host.setUploadFeedback?.(feedback);
+        }
     };
     const copyPlan = async () => {
         if (!lastReport || !host.copy)
@@ -252,6 +347,20 @@ export function mount(host, store) {
                 ev.preventDefault();
                 submit();
                 return;
+            case 'mode-form':
+                form = { ...form, mode: 'form' };
+                render(store.getState());
+                return;
+            case 'mode-image':
+                form = { ...form, mode: 'image' };
+                render(store.getState());
+                return;
+            case 'pick-image': {
+                const file = host.readFile?.('#f-image');
+                if (file)
+                    void handleImagePick(file);
+                return;
+            }
             case 'fill-example':
                 fillExample();
                 return;
@@ -265,7 +374,7 @@ export function mount(host, store) {
                 void store.viewSample();
                 return;
             case 'error-restart':
-                form = { product: {}, errors: [] };
+                form = { product: {}, errors: [], mode: 'form', imageSupplement: [] };
                 lastReport = undefined;
                 store.reset();
                 return;
@@ -279,7 +388,12 @@ export function mount(host, store) {
                 return;
         }
     };
-    host.on('click', (ev) => dispatch(ev));
+    host.on('click', (ev) => {
+        // 文件选择框的点击本身不带文件，交给 change 通道处理，避免空跑一次。
+        if (ev.action !== 'pick-image')
+            dispatch(ev);
+    });
+    host.on('change', (ev) => dispatch(ev));
     host.on('submit', (ev) => {
         ev.preventDefault();
         submit();

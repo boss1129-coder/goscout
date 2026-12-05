@@ -51,6 +51,34 @@ export function createBrowserHost(root) {
                 consideredMarkets: get('consideredMarkets'),
             };
         },
+        /** 读文件框里的第一个文件。非 file 输入或无选择返回 undefined。 */
+        readFile(selector) {
+            const el = root.querySelector(selector);
+            if (!el || el.type !== 'file')
+                return undefined;
+            return el.files?.[0];
+        },
+        /** 把识图进度画到上传区。全部走 data-* 钩子，不依赖具体结构。 */
+        setUploadFeedback(state) {
+            const status = root.querySelector('[data-upload-status]');
+            const preview = root.querySelector('[data-upload-preview]');
+            const img = root.querySelector('[data-preview-img]');
+            const result = root.querySelector('[data-upload-result]');
+            if (status) {
+                status.textContent = state.message;
+                status.className = `upload__status upload__status--${state.kind}`;
+            }
+            if (preview) {
+                const show = Boolean(state.previewUrl);
+                preview.hidden = !show;
+                if (show && img)
+                    img.src = state.previewUrl;
+            }
+            if (result) {
+                result.textContent = state.summary || '';
+                result.hidden = !state.summary;
+            }
+        },
         async copy(text) {
             // clipboard API 需要安全上下文；http 访问或旧浏览器会失败，回退到临时 textarea。
             try {

@@ -1,19 +1,22 @@
 /**
  * GoScout 服务端（零依赖，仅 Node 标准库）
  *
- * 提供四件事：
+ * 提供五件事：
  *   1. /api/search        单个关键词的真实检索（评委现场体验用）
  *   2. /api/local-probe   按市场本地语言 / 机构名定向重查本地来源（不调用模型、不改写报告）
  *   3. /api/analyze       完整分析管线：三市场检索 → 证据分级 → 直答模型判断 → 契约报告
- *   4. 静态资源托管（index.html / engine / preview / assets）
+ *   4. /api/extract       产品图识别（智谱 GLM-4V-Flash），只预填空字段，表单始终优先
+ *   5. 静态资源托管（index.html / engine / preview / assets）
  *
  * 安全：
- *   - Access Secret 只从环境变量 ZHIHU_ACCESS_SECRET 读，不落盘、不回显
- *   - 按 IP 限流；分析结果按输入哈希缓存，避免重复消耗额度
- *   - 只调用知乎只读接口（搜索 + 直答），不涉及任何写操作
+ *   - Access Secret 只从环境变量 ZHIHU_ACCESS_SECRET 读；识图 Key 只从 GLM_API_KEY 读
+ *   - 两者都不落盘、不回显、不进前端；未配置时对应接口返回 503，手填与分析链路不受影响
+ *   - 按 IP 分桶限流（检索 / 识图互不挤占）；分析结果按输入哈希缓存，避免重复消耗额度
+ *   - 只调用第三方只读接口（知乎搜索 + 直答、智谱图像理解），不涉及任何写操作
+ *   - 图片只在内存里转 base64 转发，不落盘、不进结果 JSON、不进存储
  *
  * 启动：
- *   ZHIHU_ACCESS_SECRET=xxx PORT=3000 node server.mjs
+ *   ZHIHU_ACCESS_SECRET=xxx GLM_API_KEY=yyy PORT=3000 node server.mjs
  */
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -27,6 +30,18 @@ const PORT = Number(process.env.PORT || 3000);
 const SECRET = process.env.ZHIHU_ACCESS_SECRET || '';
 const BASE = 'https://developer.zhihu.com';
 
+/* ---- 识图：智谱 GLM-4V-Flash（12/05 后端组员 B 提交，合并进主线）----
+ * Key 只从环境变量 GLM_API_KEY 读，不落盘、不回显、不进前端。
+ * 未配置时 /api/extract 返回 503，手填流程不受影响。
+ * 识图与分析链路（知乎直答）完全独立，限流分桶，互不挤占额度。
+ */
+const GLM_KEY = process.env.GLM_API_KEY || '';
+const GLM_ENDPOINT = 'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+const GLM_MODEL = process.env.GLM_VISION_MODEL || 'glm-4v-flash';
+const EXTRACT_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_EXTRACT_BODY = 8 * 1024 * 1024;   // base64 后约 4MB 原图
+const EXTRACT_RATE_LIMIT = 5;               // 识图单独限流 5 次/分/IP
+
 /* ------------------------------ 限流 / 缓存 ------------------------------ */
 
 const RATE_LIMIT = 12;
@@ -39,15 +54,17 @@ const searchCache = new Map();
 const analyzeCache = new Map();
 const jobs = new Map();
 
-function rateLimited(ip) {
+/** 按用途分桶限流：检索与识图各有各的配额，互不挤占。默认桶与旧调用兼容。 */
+function rateLimited(ip, bucket = 'search', limit = RATE_LIMIT) {
   const now = Date.now();
-  const arr = (hits.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
-  if (arr.length >= RATE_LIMIT) {
-    hits.set(ip, arr);
+  const key = `${bucket}:${ip}`;
+  const arr = (hits.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (arr.length >= limit) {
+    hits.set(key, arr);
     return true;
   }
   arr.push(now);
-  hits.set(ip, arr);
+  hits.set(key, arr);
   return false;
 }
 
@@ -321,6 +338,109 @@ function parseJsonLoose(text) {
   return JSON.parse(s);
 }
 
+/* ------------------------------ 产品图识别 ------------------------------ */
+
+/**
+ * 识图提示词：硬性规则写死在这里，不靠模型自觉。
+ * 图片补充信息只作辅助参考，绝不冒充公开检索证据。
+ */
+const EXTRACT_PROMPT = `你在帮一个跨境电商选品工具做「产品信息预填」。看这张产品宣传图或详情页截图，提取信息。
+
+硬性规则，违反任何一条即为失败：
+1. 只提取图上真实可见的文字与数字。看不清、图上没有的，一律留空字符串或空数组。
+2. 绝不推测。不要根据品类常识补充参数、价格、认证。
+3. price 只有在图上标注了带币种的价格时才填（如 "199 CNY"、"$29.99"），否则留空。
+4. sellingPoints 只抄图上原文的卖点短语，不要润色、不要扩写，最多 5 条。
+5. description 用一句话描述这个产品是什么、解决什么问题，只能基于图上信息。
+6. 如果这张图跟产品无关（比如纯风景、纯 logo），所有字段留空，rawText 说明「无法识别产品信息」。
+
+只返回 JSON，不要 Markdown 代码块，不要解释：
+{
+  "name": "产品名称",
+  "description": "一句话产品特点",
+  "price": "带币种的价格或空串",
+  "category": "品类",
+  "sellingPoints": ["卖点1", "卖点2"],
+  "supplement": [
+    "图上真实可见、但上面字段装不下的额外信息，逐条列出，最多 8 条",
+    "例如：材质、容量/尺寸、认证标注、适用场景、包装内容、保修说明、使用方法"
+  ],
+  "rawText": "图上识别到的全部文字，原样"
+}
+
+关于 supplement：
+- 只收图上原文明确写出的信息，不推测、不补常识。
+- 与 sellingPoints 重复的内容不要放进来。
+- 每条不超过 80 字；没有就给空数组。
+- 它是「补充参考」，不是产品主信息，优先级低于表单填写内容。`;
+
+function clip(v, max) {
+  return typeof v === 'string' ? v.trim().slice(0, max) : '';
+}
+
+/** 调智谱 GLM-4V-Flash。失败抛错；模型没按 JSON 返回时附原文、字段全空，不猜字段。 */
+async function extractProduct(imageBase64, mimeType) {
+  const res = await fetch(GLM_ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${GLM_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: GLM_MODEL,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image_url', image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
+          { type: 'text', text: EXTRACT_PROMPT },
+        ],
+      }],
+      temperature: 0.1,
+    }),
+    signal: AbortSignal.timeout(40_000),
+  });
+
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 160);
+    throw new Error(`GLM_HTTP_${res.status} ${detail}`);
+  }
+
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  const text = Array.isArray(content)
+    ? content.map((c) => c?.text || '').join('')
+    : String(content || '');
+  if (!text.trim()) throw new Error('GLM_EMPTY');
+
+  let parsed = null;
+  try { parsed = parseJsonLoose(text); } catch { /* 下面走原文兜底 */ }
+  const empty = { name: '', description: '', price: '', category: '', sellingPoints: [], supplement: [] };
+  if (!parsed || typeof parsed !== 'object') {
+    return {
+      ok: true,
+      fields: empty,
+      rawText: text.slice(0, 2000),
+      model: data?.model || GLM_MODEL,
+      note: '模型未按结构化格式返回，已附原文供参考',
+    };
+  }
+
+  return {
+    ok: true,
+    fields: {
+      name: clip(parsed.name, 60),
+      description: clip(parsed.description, 200),
+      price: clip(parsed.price, 40),
+      category: clip(parsed.category, 60),
+      sellingPoints: Array.isArray(parsed.sellingPoints)
+        ? parsed.sellingPoints.map((x) => clip(x, 80)).filter(Boolean).slice(0, 5)
+        : [],
+      supplement: Array.isArray(parsed.supplement)
+        ? parsed.supplement.map((x) => clip(x, 80)).filter(Boolean).slice(0, 8)
+        : [],
+    },
+    rawText: clip(parsed.rawText, 2000),
+    model: data?.model || GLM_MODEL,
+  };
+}
+
 /* ------------------------------ 分析管线 ------------------------------ */
 
 const DIMS = ['demand_signal', 'product_fit', 'competition_entry', 'feasibility', 'evidence_sufficiency'];
@@ -361,6 +481,20 @@ function buildPrompt(product, marketsWithEvidence) {
     })
     .join('\n\n');
 
+  // 识图补充信息：只作辅助参考，写死边界，绝不让它变成「可追溯事实」或直接加分。
+  const supplement = Array.isArray(product.image_supplement) ? product.image_supplement : [];
+  const supplementBlock = supplement.length
+    ? `图片补充信息（由识图模型从产品宣传图提取，来自图片原文，不来自公开检索）：
+${supplement.map((s) => `  - ${s}`).join('\n')}
+
+注意：图片补充信息是辅助参考，不是公开检索证据，不得用来写 facts；
+它只可用于 inferences（推断）、unknowns（待验证项）、entry_risks（风险）、localized_copy（文案）。
+如果图片补充信息与上面的产品信息冲突，以产品信息（表单）为准。
+它也不参与 score_breakdown 五维评分。
+
+`
+    : '';
+
   return `产品：${product.name}
 产品特点：${product.description}
 价格：${product.price || '未提供'}
@@ -369,7 +503,7 @@ function buildPrompt(product, marketsWithEvidence) {
 
 ${evidenceBlocks}
 
-请只依据上面的证据做判断，严格输出如下 JSON（不要输出多余文字）：
+${supplementBlock}请只依据上面的证据做判断，严格输出如下 JSON（不要输出多余文字）：
 
 {
   "markets": [
@@ -394,7 +528,8 @@ ${evidenceBlocks}
 1. facts 的 evidence_index 只能指向等级为 A 或 B 的证据；没有 A/B 证据时 facts 给空数组，把结论写进 unknowns。
 2. 严禁写出市场规模、市占率、年增长率、月销量、预计销售额、成功率等任何没有直接来源的数字。
 3. action_plan 必须正好 7 条，day 从 1 到 7。
-4. 不要出现「已通过 FDA 认证」「已获 CE 认证」这类结论。`;
+4. 不要出现「已通过 FDA 认证」「已获 CE 认证」这类结论。
+5. 图片补充信息不得作为 facts 的证据来源；与产品信息（表单）冲突时以产品信息为准，且图片补充信息不直接参与 score_breakdown 五维评分。`;
 }
 
 async function runAnalysis(jobId, product) {
@@ -740,7 +875,54 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
-    json(res, 200, { ok: true, secretConfigured: Boolean(SECRET), analyze: true });
+    json(res, 200, {
+      ok: true,
+      secretConfigured: Boolean(SECRET),
+      analyze: true,
+      // 前端据此决定上传区提示；未配置时识图优雅降级，手填流程不受影响
+      extractConfigured: Boolean(GLM_KEY),
+    });
+    return;
+  }
+
+  /* 产品图识别（12/05 B 提交）：前端只发图片，GLM Key 留在服务端。
+   * 只提取图上真实可见的内容；识别不到就返回空串，不猜。 */
+  if (pathname === '/api/extract') {
+    if (req.method !== 'POST') return res.writeHead(405).end('method not allowed');
+    if (!GLM_KEY) {
+      return json(res, 503, { ok: false, error: '识别服务未配置（缺 GLM_API_KEY），可继续手填' });
+    }
+    if (rateLimited(ip, 'extract', EXTRACT_RATE_LIMIT)) {
+      return json(res, 429, { ok: false, error: '识别请求太频繁，请稍后再试' });
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(await readBody(req, MAX_EXTRACT_BODY));
+    } catch (e) {
+      const tooBig = String(e?.message || '').includes('BODY_TOO_LARGE');
+      return json(res, tooBig ? 413 : 400, {
+        ok: false,
+        error: tooBig ? '图片太大，请压缩后再试' : '请求格式错误',
+      });
+    }
+
+    const imageBase64 = typeof payload?.imageBase64 === 'string' ? payload.imageBase64 : '';
+    const mimeType = typeof payload?.mimeType === 'string' ? payload.mimeType : '';
+    if (!imageBase64) return json(res, 400, { ok: false, error: '缺少图片数据' });
+    if (!EXTRACT_MIME.includes(mimeType)) {
+      return json(res, 400, { ok: false, error: `不支持的图片类型 ${mimeType || '空'}` });
+    }
+
+    try {
+      json(res, 200, await extractProduct(imageBase64, mimeType));
+    } catch (err) {
+      const msg = String(err?.message || err);
+      json(res, msg.startsWith('GLM_HTTP_429') ? 429 : 502, {
+        ok: false,
+        error: `识别失败（${msg.slice(0, 60)}）`,
+      });
+    }
     return;
   }
 
@@ -894,6 +1076,10 @@ const server = http.createServer(async (req, res) => {
       price: String(payload?.price || '').trim().slice(0, 60),
       considered_markets: Array.isArray(payload?.considered_markets)
         ? payload.considered_markets.map((s) => String(s)).slice(0, 3)
+        : [],
+      // 识图补充信息：只作模型辅助参考，不是检索证据；限 8 条、每条 80 字。
+      image_supplement: Array.isArray(payload?.image_supplement)
+        ? payload.image_supplement.map((s) => String(s).trim().slice(0, 80)).filter(Boolean).slice(0, 8)
         : [],
     };
 
