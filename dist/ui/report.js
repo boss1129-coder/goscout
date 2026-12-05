@@ -26,14 +26,20 @@ export function esc(value) {
 }
 const orNoData = (v) => v && v.trim() ? esc(v) : `<span class="muted">${esc(GLOBAL.noData)}</span>`;
 /**
- * 把 ISO 时间（2026-12-03T20:00:00+08:00）显示成「2026-12-03 20:00」。
+ * 把 ISO 时间显示成「2026-12-03 20:00」（统一北京时间）。
+ * 离线快照用 +08:00，服务端实时结果用 UTC（...Z）；直接截取字符串会让
+ * 实时报告慢 8 小时（UTC 07:25 实际是北京时间 15:25），所以先解析再换算。
  * 只做展示格式化，不改变原始值；解析失败原样输出，不编造。
  */
 const fmtTime = (v) => {
     if (!v || !v.trim())
         return GLOBAL.noData;
-    const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(v);
-    return m ? `${m[1]} ${m[2]}` : v;
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime()))
+        return v;
+    const cn = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+    const iso = cn.toISOString();
+    return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 };
 function list(items, className) {
     if (!items.length)
@@ -390,7 +396,7 @@ export function renderReport(view) {
       <header class="report__head">
         <h1>${esc(view.product.name)}</h1>
         <p class="muted">${esc(view.product.description)}</p>
-        <p class="muted">${esc(view.product.price ?? GLOBAL.noData)}　生成时间 ${esc(fmtTime(view.generated_at))}${view.data_source === 'live_official_search'
+        <p class="muted">${esc(view.product.price ?? GLOBAL.noData)}　生成时间 ${esc(fmtTime(view.generated_at))}（北京时间）${view.data_source === 'live_official_search'
         ? '　<span class="chip chip--live">本次为实时检索</span>'
         : ''}</p>
       </header>

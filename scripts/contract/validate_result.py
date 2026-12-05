@@ -228,13 +228,15 @@ def check_market(mk, i, label, ds=MOCK_SOURCE):
         err("R5_EVIDENCE_MIN",
             f"{tag} 有效来源仅 {n} 条（验收要求 ≥2），evidence_strength 必须为『不足』，当前 {declared!r}")
 
-    # --- 强绑定 1: insufficient_evidence == (evidence_strength == "不足")
+    # --- insufficient_evidence 由后端判定（裁决四：有效来源 n<2 或 facts 为空）。
+    # 交付说明明确：「不能由 evidence_strength 反推」，strength=中 配 insuf=true
+    # 是合法组合。旧版在这里用 strength 反推并报 ERROR，会误伤三份真实结果。
     if isinstance(insuf, bool):
-        should = (expected == "不足")
+        should = (n < 2) or (len(mk.get("facts") or []) == 0)
         if insuf != should:
-            err("R5_INSUF_BIND",
-                f"{tag} insufficient_evidence={insuf} 与判定结果不符，应为 {should}"
-                f"（evidence_strength 应为 {expected!r}）")
+            warn("R5_INSUF_BIND",
+                 f"{tag} insufficient_evidence={insuf}，按裁决四（n<2 或 facts 为空）应为 {should}；"
+                 f"以后端判定为准，仅提示不判错")
     else:
         err("R5_INSUF_TYPE", f"{tag} insufficient_evidence 缺失或非布尔值: {insuf!r}")
 
@@ -281,6 +283,11 @@ def check_market(mk, i, label, ds=MOCK_SOURCE):
             elif ix < 0 or ix >= len(ev):
                 err("R6_INDEX_OOB",
                     f"{tag} facts[{j}].evidence_index={ix} 越界（evidence 共 {len(ev)} 条，合法范围 0-{len(ev)-1}）")
+            elif not isinstance(ev[ix], dict) or ev[ix].get("grade") not in ("A", "B"):
+                grade = ev[ix].get("grade") if isinstance(ev[ix], dict) else None
+                err("R6_FACT_GRADE",
+                    f"{tag} facts[{j}] 指向 evidence[{ix}]（等级 {grade!r}）；"
+                    f"裁决三：事实只认 A/B 级来源，C 级/未知只能进推断或待验证")
         if NUM_CLAIM_PAT.search(text) and not ev:
             err("R6_NUM_NO_SOURCE", f"{tag} 事实含具体数字但没有任何来源: {text[:60]}")
 
@@ -457,13 +464,13 @@ def main(argv):
     result_path = argv[1]
     here = os.path.dirname(os.path.abspath(result_path))
     schema_path = os.path.join(here, "goscout_result.schema.json")
-    raw_dir, states, cases = None, False, False
+    raw_dir, states, cases, explicit_schema = None, False, False, False
     i = 2
     while i < len(argv):
         if argv[i] == "--raw" and i + 1 < len(argv):
             raw_dir = argv[i + 1]; i += 2
         elif argv[i] == "--schema" and i + 1 < len(argv):
-            schema_path = argv[i + 1]; i += 2
+            schema_path = argv[i + 1]; explicit_schema = True; i += 2
         elif argv[i] == "--states":
             states = True; i += 1
         elif argv[i] == "--cases":
@@ -477,6 +484,18 @@ def main(argv):
     except Exception as e:
         print(f"[FATAL] 结果文件无法解析: {e}")
         return 2
+
+    # 结果文件可能放在子目录（如 fixtures/real/），而契约 schema 只在 fixtures/
+    # 根目录存一份。未显式指定 --schema 时向上逐级回溯，否则子目录里的结果会
+    # 退化成「仅跑红线规则」，schema 字段校验形同虚设（NO_SCHEMA）。
+    if not explicit_schema and not os.path.isfile(schema_path):
+        d = here
+        for _ in range(4):
+            d = os.path.dirname(d)
+            cand = os.path.join(d, "goscout_result.schema.json")
+            if os.path.isfile(cand):
+                schema_path = cand
+                break
 
     schema = None
     if os.path.isfile(schema_path):
