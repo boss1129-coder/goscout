@@ -109,20 +109,20 @@ function gradeOf(host) {
   return '未知';
 }
 
-const US_RETAILERS = ['ebay.com', 'amazon.com', 'walmart.com', 'target.com', 'bestbuy.com', 'etsy.com'];
-
+/**
+ * 归属地只按地理判定：
+ * - 美国：.gov / .us 才算本地（.com 太泛，电商平台卖家可能在中国，不能算本地）
+ * - 德国：.de；日本：.jp / .co.jp
+ * 电商平台商品页仍可作 A 级证据，但不计入「本地来源」。
+ */
 function scopeOf(host, market) {
   if (market.country === 'United States') {
-    const isUs =
-      host.endsWith('.gov') ||
-      host.endsWith('.us') ||
-      hostMatch(host, US_RETAILERS);
-    return isUs ? 'local' : 'unknown';
+    return host.endsWith('.gov') || host.endsWith('.us') ? 'local' : 'unknown';
+  }
+  if (market.country === 'Japan') {
+    return host.endsWith('.jp') || host.endsWith('.co.jp') ? 'local' : 'unknown';
   }
   if (host.endsWith(market.tlds[0])) return 'local';
-  // 他国站点的目标国分站也算本地（如 amazon.de / amazon.co.jp）
-  if (market.country === 'Germany' && host === 'amazon.de') return 'local';
-  if (market.country === 'Japan' && host.endsWith('.co.jp')) return 'local';
   return 'unknown';
 }
 
@@ -274,10 +274,14 @@ function scoreOf(breakdown) {
   return DIMS.reduce((sum, k, i) => sum + FACTORS[i] * clampLevel(breakdown[k]), 0);
 }
 
-function strengthOf(validCount) {
-  if (validCount < 2) return '不足';
-  if (validCount === 2) return '低';
-  if (validCount <= 4) return '中';
+/**
+ * 证据强度只看 A/B 级一手来源数量。
+ * C 级（聚合站、电商导购、论坛）再多也不能把「证据充分度」抬上去。
+ */
+function strengthOf(abCount) {
+  if (abCount === 0) return '不足';
+  if (abCount === 1) return '低';
+  if (abCount <= 4) return '中';
   return '高';
 }
 
@@ -392,7 +396,8 @@ async function runAnalysis(jobId, product) {
         {};
 
       const valid = m.evidence.filter((e) => e.url && e.title && ['A', 'B', 'C'].includes(e.grade));
-      const strength = strengthOf(valid.length);
+      const abCount = m.evidence.filter((e) => e.grade === 'A' || e.grade === 'B').length;
+      const strength = strengthOf(abCount);
 
       const breakdown = {};
       for (const k of DIMS) breakdown[k] = clampLevel(mm.score_breakdown?.[k] ?? 3);
@@ -807,6 +812,16 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname.startsWith('/api/')) {
     res.writeHead(404).end('not found');
+    return;
+  }
+
+  // 短链接别名：评委更容易记，也不用处理中文路径编码
+  const ALIAS = {
+    '/plan.pdf': '/docs/GoScout_产品说明计划书.pdf',
+    '/plan': '/docs/GoScout_产品说明计划书.pdf',
+  };
+  if (ALIAS[pathname]) {
+    await serveStatic(ALIAS[pathname], res);
     return;
   }
 
