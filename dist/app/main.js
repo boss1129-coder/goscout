@@ -63,6 +63,24 @@ export async function boot() {
     mount(createBrowserHost(root), store);
     // 数据源写进 dataset，截图与排障时一眼能看出这一跑用的是什么源。
     document.body.dataset.source = label;
+    // 一键演示：?auto=产品名 自动填表并提交，便于录屏，不改变正常交互
+    const auto = new URLSearchParams(location.search).get('auto');
+    if (auto && store.getState().phase === 'idle') {
+        const preset = auto === '1'
+            ? { name: '宠物自动循环饮水机', description: '自动循环过滤、静音设计、适合猫和小型犬', price: '299 CNY' }
+            : { name: auto, description: '参考产品页描述填写卖点与使用场景', price: '' };
+        requestAnimationFrame(() => {
+            const set = (id, v) => {
+                const el = document.getElementById(id);
+                if (el)
+                    el.value = v;
+            };
+            set('f-name', preset.name);
+            set('f-description', preset.description);
+            set('f-price', preset.price);
+            document.querySelector('[data-action="submit"]')?.click();
+        });
+    }
     // 记录进行中的任务，供刷新后恢复；回到首页时清除
     if (source.kind === 'real') {
         store.subscribe((st) => {
