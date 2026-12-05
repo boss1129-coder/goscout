@@ -76,16 +76,8 @@ box-shadow:0 0 0 3px var(--a-soft)}
 .field--notice label{color:var(--muted)}
 .field--notice .field__note{margin:0}
 
-/* 识图双模式首页（12/05 后端组员 B 提交，合并进主线） */
+/* 识图上传区（12/05 后端组员 B 提交，合并进主线；12/05 晚简化为单入口） */
 .field--upload{background:#f8faf9;border:1px dashed var(--line);border-radius:var(--r-sm);padding:12px;margin-top:-4px}
-.home__modes{display:flex;gap:8px;margin:10px 0 6px}
-.home__modes button{
-  font:inherit;font-size:13px;font-weight:600;padding:8px 16px;
-  border:1px solid var(--line);border-radius:var(--r-sm);
-  background:transparent;color:var(--muted);cursor:pointer
-}
-.home__modes button.is-active{border-color:var(--a);background:var(--a);color:#fff}
-.home__mode-note{font-size:12px;color:var(--muted);margin:0 0 12px}
 .field--upload input[type=file]{font-size:13px;width:100%;padding:6px 0}
 .upload__status{font-size:12px;margin-top:8px;color:var(--muted);min-height:16px}
 .upload__status--reading{color:var(--a)}

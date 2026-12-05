@@ -84,8 +84,6 @@ export interface HostEvent {
 interface FormState {
   product: Partial<AnalyzeInput>;
   errors: { field: string; message: string }[];
-  /** 首页入口模式，仅影响 UI，不进分析结果 */
-  mode?: 'form' | 'image';
   /** 识图得到、表单装不下的补充信息；优先级低于表单 */
   imageSupplement?: string[];
 }
@@ -145,7 +143,7 @@ export function planToText(view: ReportView): string {
 export function mount(host: MountHost, store: Store) {
   host.injectStyle?.(CSS);
 
-  let form: FormState = { product: {}, errors: [], mode: 'form' };
+  let form: FormState = { product: {}, errors: [] };
   /** 最近一次可渲染的报告，复制计划时要用。 */
   let lastReport: ReportView | undefined;
 
@@ -155,7 +153,6 @@ export function mount(host: MountHost, store: Store) {
         host.root.innerHTML = renderHome({
           product: form.product as never,
           errors: form.errors as never,
-          mode: form.mode,
         });
         if (form.errors.length) host.focusField?.(form.errors[0].field);
         return;
@@ -199,8 +196,8 @@ export function mount(host: MountHost, store: Store) {
       considered_markets: parseMarkets(raw.consideredMarkets),
     };
     const errors = validateHome(product as never);
-    // 重建表单态时保留识图模式与补充信息，否则 image_supplement 会在提交前被丢掉。
-    form = { product, errors, mode: form.mode, imageSupplement: form.imageSupplement };
+    // 重建表单态时保留识图补充信息，否则 image_supplement 会在提交前被丢掉。
+    form = { product, errors, imageSupplement: form.imageSupplement };
     if (errors.length) {
       render(store.getState());
       return;
@@ -222,7 +219,6 @@ export function mount(host: MountHost, store: Store) {
         considered_markets: [],
       },
       errors: [],
-      mode: 'form',
       imageSupplement: [],
     };
     render(store.getState());
@@ -316,10 +312,9 @@ export function mount(host: MountHost, store: Store) {
     };
     host.setUploadFeedback?.(feedback);
 
-    // image 模式识别完成后切回表单，让用户确认/修改预填内容；识别只做预填，不直接提交。
-    const needsRender = form.mode === 'image';
-    if (needsRender) form = { ...form, mode: 'form' };
-    if (needsRender) {
+    // 预填了字段就重渲染表单让用户确认/修改；识别只做预填，不直接提交。
+    const gotAny = Boolean(merged.name || merged.description || merged.price);
+    if (gotAny) {
       render(store.getState());
       // 整页重渲染会清空上传区，把反馈与预览回填回去。
       host.setUploadFeedback?.(feedback);
@@ -456,14 +451,6 @@ export function mount(host: MountHost, store: Store) {
         ev.preventDefault();
         submit();
         return;
-      case 'mode-form':
-        form = { ...form, mode: 'form' };
-        render(store.getState());
-        return;
-      case 'mode-image':
-        form = { ...form, mode: 'image' };
-        render(store.getState());
-        return;
       case 'pick-image': {
         const file = host.readFile?.('#f-image');
         if (file) void handleImagePick(file);
@@ -482,7 +469,7 @@ export function mount(host: MountHost, store: Store) {
         void store.viewSample();
         return;
       case 'error-restart':
-        form = { product: {}, errors: [], mode: 'form', imageSupplement: [] };
+        form = { product: {}, errors: [], imageSupplement: [] };
         lastReport = undefined;
         store.reset();
         return;

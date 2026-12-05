@@ -37,14 +37,10 @@ import { animForStage, renderMascot } from './mascot.js';
 /* ------------------------------ A 首页 ------------------------------ */
 
 /** 首页输入方式：form=先填表，image=先传图；两种入口最终提交同一份表单数据。 */
-export type HomeMode = 'form' | 'image';
-
 export interface HomeState {
   product: Partial<Product>;
   errors: { field: keyof typeof HOME.fields; message: string }[];
   submitting?: boolean;
-  /** 首页入口模式，仅影响 UI，不进分析结果 */
-  mode?: HomeMode;
 }
 
 export function validateHome(p: Partial<Product>): { field: string; message: string }[] {
@@ -59,7 +55,6 @@ export function validateHome(p: Partial<Product>): { field: string; message: str
 
 export function renderHome(state: HomeState = { product: {}, errors: [] }): string {
   const p = state.product;
-  const mode: HomeMode = state.mode ?? 'form';
   const errOf = (f: string) => state.errors.find((e) => e.field === f)?.message;
   const field = (
     key: 'name' | 'description' | 'price' | 'image' | 'consideredMarkets',
@@ -106,20 +101,6 @@ export function renderHome(state: HomeState = { product: {}, errors: [] }): stri
         </div>
       </header>
 
-      <div class="home__modes" role="tablist" aria-label="输入方式">
-        <button type="button" role="tab" data-action="mode-form"
-          aria-selected="${mode === 'form'}" class="${mode === 'form' ? 'is-active' : ''}">
-          填写表单
-        </button>
-        <button type="button" role="tab" data-action="mode-image"
-          aria-selected="${mode === 'image'}" class="${mode === 'image' ? 'is-active' : ''}">
-          上传图片
-        </button>
-      </div>
-      <p class="home__mode-note">${mode === 'image'
-        ? '先上传产品宣传图，识别后会自动填入表单；以表单内容为准，可继续修改。'
-        : '按文字填写产品信息；末尾可选上传图片辅助补充卖点。'}</p>
-
       <form class="home__form" data-form="product" novalidate>
         <div class="home__grid">
           ${field(
@@ -146,9 +127,7 @@ export function renderHome(state: HomeState = { product: {}, errors: [] }): stri
               placeholder="${esc(HOME.fields.consideredMarkets.placeholder)}" />`,
           )}
           <div class="field field--full field--upload" data-upload-zone>
-            <label for="f-image">${mode === 'image'
-              ? '上传产品宣传图或详情页截图（必选）'
-              : '可选：上传图片辅助识别'}</label>
+            <label for="f-image">可选：上传图片辅助识别</label>
             <input id="f-image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-action="pick-image" />
             <p class="field__note">${esc(HOME.fields.image.note)}</p>
             <div class="upload__status" data-upload-status aria-live="polite"></div>
