@@ -215,6 +215,20 @@ document.querySelectorAll('.quick button').forEach((b) => {
     run(b.dataset.q);
   });
 });
+
+// 站内链接（返回首页 / 离线调用记录）也要带上 sharecode，防止「链接不完整」。
+(function () {
+  var q = location.search || '';
+  if (!q || q.length < 2) return;
+  Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function (a) {
+    var href = a.getAttribute('href') || '';
+    if (!href || /^(https?:|mailto:|#)/i.test(href)) return;
+    var hashAt = href.indexOf('#');
+    var hash = hashAt >= 0 ? href.slice(hashAt) : '';
+    var base = hashAt >= 0 ? href.slice(0, hashAt) : href;
+    a.setAttribute('href', base + (base.indexOf('?') >= 0 ? '&' : '?') + q.slice(1) + hash);
+  });
+})();
 </script>
 </body>
 </html>

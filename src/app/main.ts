@@ -25,8 +25,15 @@ function pickSource(backendReady: boolean): { source: DataSource; label: string 
   // 显式指定 real，或后端探测可用时，都走真实分析
   if (want === 'real' || (want !== 'mock' && backendReady)) {
     const baseUrl = q.get('api') || '/api';
+    // 平台网关对每个 API 请求都校验 sharecode，必须透传给 realSource。
+    const sharecode = q.get('sharecode');
     return {
-      source: createRealSource({ baseUrl, sampleFixture: mockResult as unknown, interval: 1500 }),
+      source: createRealSource({
+        baseUrl,
+        query: sharecode ? `sharecode=${encodeURIComponent(sharecode)}` : '',
+        sampleFixture: mockResult as unknown,
+        interval: 1500,
+      }),
       label: `real @ ${baseUrl}`,
     };
   }
@@ -53,7 +60,11 @@ async function probeBackend(): Promise<boolean> {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 2500);
-    const res = await fetch('/api/health', { signal: ctrl.signal });
+    const sharecode = new URLSearchParams(location.search).get('sharecode');
+    const healthUrl = sharecode
+      ? `/api/health?sharecode=${encodeURIComponent(sharecode)}`
+      : '/api/health';
+    const res = await fetch(healthUrl, { signal: ctrl.signal });
     clearTimeout(timer);
     if (!res.ok) return false;
     const body = (await res.json()) as { ok?: boolean; secretConfigured?: boolean };

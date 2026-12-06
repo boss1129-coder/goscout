@@ -90,7 +90,10 @@ export function createMockSource(fixtures, options = {}) {
  *  - 响应结构不合契约 → validateResult 返回 invalid，页面显示格式异常提示。
  */
 export function createRealSource(options = {}) {
-    const { baseUrl = '/api', interval = 2000, maxPolls = 150, fetchImpl = fetch, sampleFixture, schedule = (fn, ms) => setTimeout(fn, ms), cancel = (h) => clearTimeout(h), } = options;
+    const { baseUrl = '/api', interval = 2000, maxPolls = 150, fetchImpl = fetch, query = '', sampleFixture, schedule = (fn, ms) => setTimeout(fn, ms), cancel = (h) => clearTimeout(h), } = options;
+    // 所有 API 端点都带上平台 sharecode；本地直连（无 query）时不变。
+    const suffix = query && !query.startsWith('?') ? `?${query}` : query;
+    const apiUrl = (path) => `${baseUrl}${path}${suffix}`;
     const synthesizeFailure = (code, message, step = 1) => ({
         // v1.3：data_source 必填。合成的失败响应一律标 live_official_search，
         // 因为失败时不存在快照或示例数据可展示。
@@ -128,7 +131,7 @@ export function createRealSource(options = {}) {
     return {
         kind: 'real',
         async start(input) {
-            const res = await fetchImpl(`${baseUrl}/analyze`, {
+            const res = await fetchImpl(apiUrl('/analyze'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(input),
@@ -160,7 +163,7 @@ export function createRealSource(options = {}) {
                 }
                 let raw;
                 try {
-                    const res = await fetchImpl(`${baseUrl}/analyze/${encodeURIComponent(jobId)}`, {
+                    const res = await fetchImpl(apiUrl(`/analyze/${encodeURIComponent(jobId)}`), {
                         headers: { Accept: 'application/json' },
                     });
                     if (!res.ok) {

@@ -17,6 +17,27 @@ function findActionEl(start) {
 export function createBrowserHost(root) {
     let styleEl;
     let toastTimer;
+    // 站内跳转必须带上平台 sharecode，否则网关返回「链接不完整」。
+    // 页面由 innerHTML 整块替换，所以监听 document 而不是具体链接。
+    document.addEventListener('click', (ev) => {
+        if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)
+            return;
+        const target = ev.target;
+        const a = target?.closest?.('a[href]');
+        if (!a)
+            return;
+        const href = a.getAttribute('href') || '';
+        if (!href || /^(https?:|mailto:|tel:|#)/i.test(href))
+            return;
+        const url = new URL(a.href, location.href);
+        if (url.origin !== location.origin)
+            return;
+        const sharecode = new URLSearchParams(location.search).get('sharecode');
+        if (!sharecode)
+            return;
+        url.searchParams.set('sharecode', sharecode);
+        a.setAttribute('href', `${url.pathname}${url.search}${url.hash}`);
+    }, true);
     return {
         root,
         on(type, handler) {

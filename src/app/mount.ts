@@ -32,6 +32,16 @@ import {
 } from '../data/extract.js';
 import type { AppState, ProgressState, Store } from '../data/store.js';
 
+/**
+ * 平台网关对每个 API 请求都校验 sharecode；本地直连时 location 不存在则原样返回。
+ */
+function apiUrl(path: string): string {
+  if (typeof location === 'undefined') return path;
+  const sharecode = new URLSearchParams(location.search).get('sharecode');
+  if (!sharecode) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}sharecode=${encodeURIComponent(sharecode)}`;
+}
+
 /* ------------------------------ DOM 抽象 ------------------------------ */
 
 /**
@@ -322,7 +332,7 @@ export function mount(host: MountHost, store: Store) {
 
     // 部署网关要求同源接口也带 sharecode；本地直连时退化为 /api/extract。
     const out = await extractFromImage(file, {
-      endpoint: host.apiUrl?.('/api/extract') ?? '/api/extract',
+      endpoint: apiUrl(host.apiUrl?.('/api/extract') ?? '/api/extract'),
     });
 
     if (!out.ok) {
@@ -413,7 +423,7 @@ export function mount(host: MountHost, store: Store) {
     const market = lastReport.markets.find((m) => m.country === lastReport!.recommendation.country);
     host.toast?.('正在按目标市场重新生成…');
     try {
-      const res = await fetch(host.apiUrl?.('/api/copy') ?? '/api/copy', {
+      const res = await fetch(apiUrl(host.apiUrl?.('/api/copy') ?? '/api/copy'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -495,7 +505,7 @@ export function mount(host: MountHost, store: Store) {
     const slot = `.cov__probe-slot[data-probe-slot="${idx}"]`;
     host.writePanel?.(slot, `<p class="probe__state">${esc(COVERAGE.probeRunning)}</p>`);
     try {
-      const res = await fetch(host.apiUrl?.('/api/local-probe') ?? '/api/local-probe', {
+      const res = await fetch(apiUrl(host.apiUrl?.('/api/local-probe') ?? '/api/local-probe'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
