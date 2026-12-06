@@ -157,6 +157,11 @@ console.log('\n[PDF] 报告打印');
 const pdfHtml = render(clone());
 check('报告页有「保存为 PDF」按钮', pdfHtml.includes('data-action="print-report"'));
 check('按钮文案正确', pdfHtml.includes('保存为 PDF'));
-check('有提示说明另存为 PDF', pdfHtml.includes('另存为 PDF'));
+check('有提示说明另存为 PDF', pdfHtml.includes('打印可另存 PDF'));
+/* ---------------- 12/06：知乎草稿按钮 ---------------- */
+console.log('\n[知乎] 社区草稿');
+check('报告页有「生成知乎草稿」按钮', pdfHtml.includes('data-action="copy-zhihu"'));
+check('按钮文案正确', pdfHtml.includes('生成知乎草稿'));
+check('提示说明草稿用途', pdfHtml.includes('草稿可直接粘贴到知乎回答/文章'));
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
 process.exit(fail > 0 ? 1 : 0);

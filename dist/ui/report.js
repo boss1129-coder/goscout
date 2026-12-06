@@ -430,7 +430,8 @@ export function renderReport(view) {
       </header>
       <div class="report__tools">
         <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
-        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+        <button type="button" class="btn--ghost" data-action="copy-zhihu">生成知乎草稿</button>
+        <span class="muted">打印可另存 PDF；草稿可直接粘贴到知乎回答/文章</span>
       </div>
       ${renderReportNav(view)}
       ${renderRecommendation(view)}

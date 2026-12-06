@@ -138,6 +138,34 @@ export function planToText(view: ReportView): string {
   return lines.join('\n');
 }
 
+/**
+ * 知乎回答/文章草稿：不接 OAuth 也能把结论 + 可点来源带回社区。
+ * 只复制文本，不自动发布、不写 localStorage；来源链接逐条可核对。
+ */
+export function zhihuDraftToText(view: ReportView): string {
+  const rec = view.recommendation;
+  const market = view.markets.find((m) => m.country === rec?.country);
+  const links = (market?.evidence || [])
+    .filter((e) => e.url && e.title)
+    .slice(0, 3)
+    .map((e, i) => `${i + 1}. ${e.title}（${e.site}）${e.url}`);
+  const lines = [
+    `【${view.product.name}：先去哪个海外市场？】`,
+    '',
+    `我用 GoScout 对比了三个市场的公开资料，结论是优先试 ${rec?.country || '待定市场'}。`,
+  ];
+  if (rec?.reason) lines.push(rec.reason);
+  if (links.length) {
+    lines.push('', '参考来源（都可点开核对）：', ...links);
+  }
+  if (view.localized_copy?.title) {
+    lines.push('', '当地市场表达参考：', view.localized_copy.title);
+    for (const p of view.localized_copy.selling_points || []) lines.push(`· ${p}`);
+  }
+  lines.push('', view.disclaimer ?? GLOBAL.footerDisclaimer);
+  return lines.join('\n');
+}
+
 /* ------------------------------ 挂载 ------------------------------ */
 
 export function mount(host: MountHost, store: Store) {
@@ -321,6 +349,13 @@ export function mount(host: MountHost, store: Store) {
     }
   };
 
+  const copyZhihuDraft = async (): Promise<void> => {
+    if (!lastReport || !host.copy) return;
+    const link = typeof location === 'undefined' ? '' : `\n\n完整报告：${location.href}`;
+    const ok = await host.copy(`${zhihuDraftToText(lastReport)}${link}`);
+    host.toast?.(ok ? '知乎草稿已复制，可粘贴后补充你的亲身经验' : '复制失败，请手动选择文本');
+  };
+
   const copyPlan = async (): Promise<void> => {
     if (!lastReport || !host.copy) return;
     const ok = await host.copy(planToText(lastReport));
@@ -470,6 +505,9 @@ export function mount(host: MountHost, store: Store) {
         return;
       case 'copy-plan':
         void copyPlan();
+        return;
+      case 'copy-zhihu':
+        void copyZhihuDraft();
         return;
       case 'error-retry':
         void store.retry();

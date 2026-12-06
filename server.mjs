@@ -106,21 +106,24 @@ function pickMarkets(rawList) {
  * jetro.go.jp / mof.go.jp / stat.go.jp，美国拿到 usitc.gov / data.gov。
  * 这些是市场级贸易与法规背景，不是产品级价格，报告里必须标注来源性质。
  */
+// 12/06 修复：旧模板写死了最初实测的「露营用品」品类，任何产品都在查
+// Campingartikel / アウトドア用品，等于浪费 3 路检索。改为按产品名动态生成，
+// 保留「目标国官方机构名 + 本地语言场景词」这个已被实测有效的结构。
 const LOCAL_QUERY_TEMPLATES = {
   Japan: [
-    'ジェトロ アウトドア用品 輸入 市場',
-    '財務省 貿易統計 キャンプ用品 輸入',
-    'アウトドア用品 価格 口コミ 日本 現地',
+    (n) => `ジェトロ ${n} 輸入 市場`,
+    (n) => `財務省 貿易統計 ${n}`,
+    (n) => `${n} 価格 口コミ 日本 現地`,
   ],
   Germany: [
-    'Statistisches Bundesamt Campingartikel Einfuhr',
-    'BfR CE Kennzeichnung Campingartikel Deutschland',
-    'Europäische Kommission Einfuhr Zoll Campingartikel',
+    (n) => `Statistisches Bundesamt ${n} Einfuhr`,
+    (n) => `BfR ${n} Verordnung Deutschland`,
+    (n) => `${n} Preis Deutschland Verbraucher`,
   ],
   UnitedStates: [
-    'USITC outdoor recreation goods imports statistics',
-    'CPSC outdoor camping equipment safety standard',
-    'Census Bureau outdoor equipment retail sales',
+    (n) => `USITC ${n} imports statistics`,
+    (n) => `CPSC ${n} safety standard`,
+    (n) => `${n} price USA consumer`,
   ],
 };
 
@@ -128,8 +131,9 @@ const LOCAL_QUERY_TEMPLATES = {
 const GENERIC_LOCAL_QUERY = '{name} {en} official import statistics government';
 
 function localQueriesFor(m, product) {
-  const fixed = LOCAL_QUERY_TEMPLATES[m.country] || [];
-  const generic = GENERIC_LOCAL_QUERY.replace('{name}', product.name || '').replace('{en}', m.en);
+  const name = String(product?.name || '').trim();
+  const fixed = (LOCAL_QUERY_TEMPLATES[m.country] || []).map((tpl) => tpl(name));
+  const generic = GENERIC_LOCAL_QUERY.replace('{name}', name).replace('{en}', m.en);
   return [...fixed, generic].filter(Boolean);
 }
 
@@ -262,6 +266,9 @@ async function zhihuGet(path, params) {
 async function searchZhihu(query, count = 6) {
   const key = `zhihu::${query}::${count}`;
   const hit = searchCache.get(key);
+  // 契约 R7：date 只能是来源本身的发布日期；EditTime 是「最后编辑时间」，
+  // 当天编辑过的回答日期会等于 indexed_at，禁止填进 date（12/06 实测踩到）。
+  const today = new Date().toISOString().slice(0, 10);
   if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL) return hit.body;
   const raw = await zhihuGet('/api/v1/content/zhihu_search', { Query: query, Count: count });
   const items = (raw.Data?.Items || []).map((it) => ({
@@ -269,7 +276,11 @@ async function searchZhihu(query, count = 6) {
     url: it.Url || '',
     site: 'zhihu.com',
     snippet: String(it.ContentText || '').replace(/\s+/g, ' ').trim().slice(0, 260),
-    date: it.EditTime ? new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10) : '',
+    date: (() => {
+      if (!it.EditTime) return '';
+      const d = new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10);
+      return d < today ? d : '';
+    })(),
   }));
   const body = { query, count: items.length, items };
   searchCache.set(key, { at: Date.now(), body });
@@ -282,6 +293,7 @@ async function searchGlobal(query, count = 8) {
   if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL) return hit.body;
 
   const raw = await zhihuGet('/api/v1/content/global_search', { Query: query, Count: count });
+  const today = new Date().toISOString().slice(0, 10);
   const items = (raw.Data?.Items || []).map((it) => {
     const url = it.Url || '';
     let host = '';
@@ -295,7 +307,12 @@ async function searchGlobal(query, count = 8) {
       url,
       site: host,
       snippet: String(it.ContentText || '').replace(/\s+/g, ' ').trim().slice(0, 260),
-      date: it.EditTime ? new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10) : '',
+      // 同 searchZhihu：最后编辑时间不等于发布日期，当天编辑的不填 date。
+      date: (() => {
+        if (!it.EditTime) return '';
+        const d = new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10);
+        return d < today ? d : '';
+      })(),
     };
   });
   const body = { query, count: items.length, items };
@@ -540,8 +557,9 @@ ${supplement.map((s) => `  - ${s}`).join('\n')}
 价格：${product.price || '未提供'}
 
 优势识别（必须主动做）：
-- 价格优势：如果上面给出了本产品定价，把它与检索到的该市场同类商品价格比较。按汇率折算到同一币种后，若本产品明显更低，就写成一条优势放进 product_fit 或 inferences，写明两边数字与来源。没有同类商品价格就跳过，不要硬凑。
-- 质量与规格优势：产品特点或图片补充里写明的材质、容量、压力、续航、静音、认证标注等规格，本身就是产品优势，直接写进 product_fit、inferences 和 localized_copy.selling_points。
+- 价格优势：如果上面给出了本产品定价，把它与检索到的该市场同类商品价格比较。按汇率折算到同一币种后，若本产品明显更低，就写成一条优势放进 product_fit，写明两边数字与来源。没有同类商品价格就跳过，不要硬凑。
+- 质量与规格优势：产品特点或图片补充里写明的材质、容量、压力、续航、静音、认证标注等规格，本身就是产品优势，写进 product_fit 和 localized_copy.selling_points。
+- 硬约束：inferences 是「判断」，一律不写具体数字、金额、百分比或型号参数；带数字的对比只能放进 product_fit。契约校验器会拦截含数字的 inferences。
 - 产品信息和图片补充都是用户提供的真实输入，可作为产品自身属性的依据；只是它们不能写进 facts（facts 只认公开检索证据）。
 
 语言风格（必须遵守）：
@@ -580,7 +598,8 @@ ${supplementBlock}请只依据上面的证据做判断，严格输出如下 JSON
 3. action_plan 必须正好 7 条，day 从 1 到 7。
 4. 不要出现「已通过 FDA 认证」「已获 CE 认证」这类结论。
 5. 图片补充信息不得作为 facts 的证据来源；与产品信息（表单）冲突时以产品信息为准，且图片补充信息不直接参与 score_breakdown 五维评分。
-6. 不得在 product_fit / competition / inferences / recommendation.reason / localized_copy 中写防御性免责话；没有查到的信息只放进 unknowns，不要在正文里声明「没有」。`;
+6. 不得在 product_fit / competition / inferences / recommendation.reason / localized_copy 中写防御性免责话；没有查到的信息只放进 unknowns，不要在正文里声明「没有」。
+7. inferences 里禁止出现具体数字（金额、百分比、型号参数）；数字对比只能写进 product_fit，避免触发 R6 契约红线。`;
 }
 
 async function runAnalysis(jobId, product) {
@@ -604,6 +623,9 @@ async function runAnalysis(jobId, product) {
       const q2 = `${product.name} ${m.en} market demand`;
       const q3 = `${product.name} ${m.en} regulation safety standard`;
       const q4 = `${product.name} 出海 ${m.zh} 经验`;
+      // 12/06：知乎社区经验从 1 路扩到 2 路（出海经验 + 当地使用/测评），
+      // 两者都来自官方 zhihu_search，走同一套限流与缓存，不引入新 key。
+      const q6 = `${product.name} ${m.zh} 使用 测评 值得买`;
       const q5 = `${product.name} amazon ebay ${m.en} product page`;
       const localQueries = localQueriesFor(m, product);
       const results = await Promise.all([
@@ -612,6 +634,7 @@ async function runAnalysis(jobId, product) {
         searchGlobal(q3, 6),
         searchGlobal(q5, 6),
         searchZhihu(q4, 5).catch(() => ({ items: [] })),
+        searchZhihu(q6, 4).catch(() => ({ items: [] })),
         ...localQueries.map((q) => searchGlobal(q, 6).catch(() => ({ items: [] }))),
       ]);
       // 本地站直连采集（免费、免 key）：kakaku + Open Food Facts 27 国。
@@ -669,7 +692,15 @@ async function runAnalysis(jobId, product) {
           return x.idx - y.idx;
         })
         .map((x) => x.e);
-      withEvidence.push({ ...m, evidence: ranked.slice(0, 14) });
+
+      // 12/06：本地商品库占满 14 条后，知乎社区证据会被全部挤掉，
+      // 直接伤到「与知乎生态契合度」这个官方硬性评分项。给知乎留 2 个席位，
+      // 其余 12 条仍按本地优先 + A/B 优先排序；知乎来源统一为 B 级。
+      const isZhihu = (e) => /(^|\.)zhihu\.com$/.test(String(e.site || ''));
+      const zhihuItems = ranked.filter(isZhihu);
+      const otherItems = ranked.filter((e) => !isZhihu(e));
+      const picked = [...otherItems.slice(0, 12), ...zhihuItems.slice(0, 2)].slice(0, 14);
+      withEvidence.push({ ...m, evidence: picked });
     }
 
     setStage('evidence_ready', 4, `${withEvidence.reduce((n, m) => n + m.evidence.length, 0)} 条来源`);
