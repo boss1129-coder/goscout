@@ -24,7 +24,7 @@ import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { collectLocalSourcesVerbose, localSourceStatus } from './local_sources.mjs';
+import { collectLocalSourcesVerbose, collectOfficialStats, localSourceStatus } from './local_sources.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -159,6 +159,10 @@ const B_HOSTS = [
   'ft.com', 'nikkei.com', 'handelsblatt.com', 'zhihu.com',
   // 本地可信行业媒体
   'bepal.net', 'japan.zdnet.com', 'womanslabo.com', 'ttnews.com',
+  // 12/06 组长裁决：本地商品库定为 B 级（可进证据/推断，不冒充官方事实）
+  // kakaku = 日本本地比价站；Open Food Facts = 27 国开放商品数据库（众包）。
+  // supports 字段会注明「同市场快消品参照」，coversDurables:false 继续兜底。
+  'kakaku.com', 'openfoodfacts.org',
 ];
 const B_HOST_PATTERNS = [
   /\.edu$/,      // 大学 / 学术机构
@@ -489,11 +493,19 @@ function scoreOf(breakdown) {
  * 证据强度只看 A/B 级一手来源数量。
  * C 级（聚合站、电商导购、论坛）再多也不能把「证据充分度」抬上去。
  */
-function strengthOf(abCount) {
-  if (abCount === 0) return '不足';
-  if (abCount === 1) return '低';
-  if (abCount <= 4) return '中';
-  return '高';
+/**
+ * 证据强度必须与契约校验器逐字一致（2026-12-06 修正）：
+ * n<=1 → 不足；n>=3 且 A>=2 → 高；其余 A+B>=1 → 中；否则低。
+ * 旧版只看 A+B 总数，遇到「14 条全 B、0 条 A」会误判为高，契约校验直接 ERROR。
+ */
+function strengthOf(evidence) {
+  const valid = (evidence || []).filter((e) => e.url && e.title && ['A', 'B', 'C'].includes(e.grade));
+  const n = valid.length;
+  const a = valid.filter((e) => e.grade === 'A').length;
+  const k = valid.filter((e) => e.grade === 'A' || e.grade === 'B').length;
+  if (n <= 1) return '不足';
+  if (n >= 3 && a >= 2) return '高';
+  return k >= 1 ? '中' : '低';
 }
 
 function buildPrompt(product, marketsWithEvidence) {
@@ -612,6 +624,13 @@ async function runAnalysis(jobId, product) {
       const localDirect = localRes.items || [];
       if (localDirect.length) results.push({ items: localDirect });
       const localNote = localRes.note || '';
+      // 诊断：本地来源抓不到时留一条可核对的日志（不记录任何密钥）。
+      console.error(`[local-sources] ${m.country}: ${localDirect.length} 条${localNote ? ` / ${localNote}` : ''}`);
+
+      // 官方统计（Eurostat，免 key）：当前仅覆盖欧盟成员国，给「市场基本面」补 A 级官方数据。
+      // 不是商品/价格证据，supports 已注明；抓不到就跳过，不伪造。
+      const officialStats = await collectOfficialStats(m.country).catch(() => []);
+      if (officialStats.length) results.push({ items: officialStats });
 
       const seen = new Set();
       const evidence = [];
@@ -628,10 +647,13 @@ async function runAnalysis(jobId, product) {
           grade: gradeOf(it.site),
           // 保留采集端标注：开放商品库是「同市场快消品参照」，不能冒充耐用品本身的本地证据。
           supports: it.supports || '检索到的相关来源',
-          market_scope: scopeOf(it.site, m),
+          // 定向采集通道（kakaku / OFF / Eurostat）自带 market_scope='local'：
+          // 它们的域名后缀是 .org/.com，靠 scopeOf() 会误判为 unknown。
+          market_scope: it.market_scope || scopeOf(it.site, m),
           source_origin: 'search',
         });
       }
+      console.error(`[evidence] ${m.country}: 共 ${evidence.length} 条，本地商品库 ${evidence.filter((e) => e.site.includes('openfoodfacts')).length} 条`);
       // 扩展数据面后来源变多：本地来源优先、A/B 级优先，原始顺序兜底，
       // 再适度提高上限，避免定向检索拿到的官方源被泛词结果挤掉。
       const GRADE_RANK = { A: 0, B: 1, C: 2, '未知': 3 };
@@ -663,8 +685,7 @@ async function runAnalysis(jobId, product) {
         {};
 
       const valid = m.evidence.filter((e) => e.url && e.title && ['A', 'B', 'C'].includes(e.grade));
-      const abCount = m.evidence.filter((e) => e.grade === 'A' || e.grade === 'B').length;
-      const strength = strengthOf(abCount);
+      const strength = strengthOf(m.evidence);
 
       const breakdown = {};
       for (const k of DIMS) breakdown[k] = clampLevel(mm.score_breakdown?.[k] ?? 3);
@@ -935,6 +956,8 @@ const server = http.createServer(async (req, res) => {
       extractConfigured: Boolean(GLM_KEY),
       // 12/06：本地免费来源通道状态（kakaku + Open Food Facts，27 国，零 key）
       localSources: localSourceStatus(),
+      // 官方统计通道（Eurostat，免 key；目前仅欧盟成员国，非商品证据）
+      officialStats: { provider: 'Eurostat', keyRequired: false, markets: ['德国'] },
     });
     return;
   }
