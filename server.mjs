@@ -935,15 +935,19 @@ async function serveStatic(pathname, req, res) {
     const ext = extname(file);
     // 内容没变时用 ETag 命中 304，避免每次全量重下（尤其那 6MB 刘看山 GIF）。
     const etag = `"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
-    // 12/06 修正：代码资源（HTML/JS/CSS）必须每次复验。之前给 JS/CSS 设了
-    // max-age=86400，浏览器在有效期内直接用旧缓存，重新部署后评委仍看到旧界面。
-    // 图片等大素材可以缓存一天；代码走 ETag，未变则 304，不浪费带宽。
-    const revalidate = new Set(['.html', '.js', '.mjs', '.css']);
+    // 12/06 再修正：手机 WebView / 知乎内置浏览器会忽略 no-cache 直接用旧 JS，
+    // 导致重新部署后仍显示旧界面。代码资源改为 no-store（完全不缓存）+ 版本号入口；
+    // 图片等大素材继续缓存一天，避免 6MB GIF 反复下载。
+    const code = new Set(['.html', '.js', '.mjs', '.css']);
     const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': revalidate.has(ext) ? 'no-cache' : 'public, max-age=86400',
+      'Cache-Control': code.has(ext) ? 'no-store, max-age=0' : 'public, max-age=86400',
       ETag: etag,
     };
+    if (code.has(ext)) {
+      headers.Pragma = 'no-cache';
+      headers.Expires = '0';
+    }
     if (req.headers['if-none-match'] === etag) {
       res.writeHead(304, headers);
       res.end();
