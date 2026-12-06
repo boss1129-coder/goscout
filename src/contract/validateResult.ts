@@ -177,6 +177,9 @@ function validateEvidence(bag: Bag, raw: unknown, path: string): Evidence | unde
     date,
     grade,
     supports: typeof raw.supports === 'string' ? raw.supports : undefined,
+    // 模型生成的详细解读：限长，仅详情浮窗用；缺失不报错。
+    detail:
+      typeof raw.detail === 'string' && raw.detail.trim() ? raw.detail.trim().slice(0, 600) : undefined,
     indexed_at: indexedAt,
     authority_level: isInt(raw.authority_level) ? raw.authority_level : undefined,
     // v1.3：来源作用域与出处分。漏带会让覆盖度的 local/foreign/unknown 全落 0，

@@ -62,7 +62,8 @@
           "indexed_at": "2026-12-03",
           "date": "",
           "market_scope": "local",
-          "source_origin": "search"
+          "source_origin": "search",
+          "detail": "这是品牌官方产品目录，给出了入门到标杆型号的在售价格带，可作为美国市场零售价区间的直接参照。价位带存在梯度，说明该品类已被主流品牌验证，也给了本产品定价一个可对照的锚点。"
         },
         {
           "title": "示例：露营咖啡装备讨论帖",
@@ -74,7 +75,8 @@
           "indexed_at": "2026-10-08",
           "date": "",
           "market_scope": "local",
-          "source_origin": "search"
+          "source_origin": "search",
+          "detail": "来自露营场景的用户讨论，反映两个真实使用痛点：清洗不便、每杯需反复按压。这类一线反馈适合用来找产品改进方向和卖点，但属 C 级来源，只能作线索，不能当确认事实。"
         },
         {
           "title": "示例：行业媒体导购文章",
@@ -87,7 +89,8 @@
           "authority_level": 2,
           "supports": "覆盖 B 级 与 authority_level 同时存在的分支",
           "market_scope": "unknown",
-          "source_origin": "search"
+          "source_origin": "search",
+          "detail": "行业媒体的横向评测覆盖了多款便携器具，说明该品类有媒体关注度、处于可比价的成熟阶段。因未标注发布日期且为导购内容，主要用来判断竞争呈现方式，不用于支撑具体数字结论。"
         }
       ],
       "facts": [
@@ -159,7 +162,8 @@
           "indexed_at": "2026-11-15",
           "date": "",
           "market_scope": "foreign",
-          "source_origin": "search"
+          "source_origin": "search",
+          "detail": "该商品页展示白牌手压机的实际挂牌价，可用来判断德国市场入门价位的下沿。白牌集中说明低端竞争激烈，本产品若要走性价比路线需要清楚这个价格参照。"
         },
         {
           "title": "示例：品牌欧元区官方定价页",
@@ -171,7 +175,8 @@
           "indexed_at": "2026-12-01",
           "date": "",
           "market_scope": "unknown",
-          "source_origin": "search"
+          "source_origin": "search",
+          "detail": "品牌欧元区官方定价页给出欧元口径的标价，是把本产品人民币售价折算后做价格对比的直接依据。官方渠道价格稳定，适合作价位带的上沿参照。"
         }
       ],
       "facts": [
@@ -249,7 +254,8 @@
           "indexed_at": "2026-12-03",
           "date": "",
           "market_scope": "unknown",
-          "source_origin": "search"
+          "source_origin": "search",
+          "detail": "日本电商品牌官方店的商品页，能反映当地在售形态与标价方式。它属本地来源，适合用来观察日本市场对便携咖啡器具的呈现与命名习惯。"
         },
         {
           "title": "示例：来源性质无法判断的聚合页",
@@ -260,7 +266,8 @@
           "grade": "未知",
           "supports": "不计入有效来源，用于验证『未知』分支与日期缺失的展示",
           "market_scope": "unknown",
-          "source_origin": "search"
+          "source_origin": "search",
+          "detail": "这是一条来源性质无法判断的聚合页，信息可作线索但归属与权威度都不明确。按口径它不计入有效来源与本地来源，只能提示后续需要找更明确的一手来源复核。"
         }
       ],
       "facts": [

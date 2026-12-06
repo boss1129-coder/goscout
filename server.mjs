@@ -43,6 +43,7 @@ const GLM_MODEL = process.env.GLM_VISION_MODEL || 'glm-4v-flash';
 const EXTRACT_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_EXTRACT_BODY = 8 * 1024 * 1024;   // base64 后约 4MB 原图
 const EXTRACT_RATE_LIMIT = 5;               // 识图单独限流 5 次/分/IP
+const CHAT_RATE_LIMIT = 12;                 // 报告解读会话 12 次/分/IP，与检索/识图分桶
 
 /* ------------------------------ 限流 / 缓存 ------------------------------ */
 
@@ -351,6 +352,108 @@ async function askModel(prompt, model = 'zhida-fast-1p5', timeoutMs = 90_000) {
   }
 }
 
+/**
+ * 报告解读会话：与 askModel 同一条知乎直答链路，但支持多轮 messages 与自定义 system。
+ * 非流式，一次性返回整段；system 由服务端固定下发，前端不能覆盖。
+ */
+async function askChat(messages, system, timeoutMs = 60_000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${SECRET}`,
+        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'zhida-fast-1p5',
+        stream: false,
+        messages: [
+          { role: 'system', content: system },
+          ...messages,
+        ],
+      }),
+      signal: ctrl.signal,
+    }));
+    if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
+    const data = await res.json();
+    return String(data?.choices?.[0]?.message?.content || '').trim();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * 报告解读会话 —— 流式版。
+ * 上游知乎直答支持标准 SSE（data: {...}），逐块解析 delta.content 推给前端。
+ * 通过 onDelta(文本片段) 回调输出；返回完整拼好的文本，便于前端结束后写入 history。
+ * 上游若不支持流式或中途断开，已推送的片段保留，前端按 done:false 收尾并提示。
+ */
+async function askChatStream(messages, system, onDelta, timeoutMs = 60_000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let full = '';
+  try {
+    const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${SECRET}`,
+        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'zhida-fast-1p5',
+        stream: true,
+        messages: [{ role: 'system', content: system }, ...messages],
+      }),
+      signal: ctrl.signal,
+    }));
+    if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
+    if (!res.body) throw new Error('NO_STREAM_BODY');
+
+    const decoder = new TextDecoder('utf-8');
+    let buf = '';
+    for await (const chunk of res.body) {
+      buf += decoder.decode(chunk, { stream: true });
+      // SSE 以空行分隔事件；逐行处理，保留最后一行未完整部分。
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).replace(/\r$/, '');
+        buf = buf.slice(nl + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        let delta = '';
+        try {
+          const obj = JSON.parse(data);
+          delta = String(obj?.choices?.[0]?.delta?.content || '');
+        } catch {
+          continue; // 心跳/非 JSON 行忽略
+        }
+        if (delta) {
+          full += delta;
+          onDelta(delta);
+        }
+      }
+    }
+    return full;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 报告解读会话的 system：继承报告生成的红线，只允许引用报告里已有的内容。 */
+const CHAT_SYSTEM = `你是 GoScout 出海市场报告的解读助手，用中文与用户对话。
+严格依据下面提供的「报告摘要」回答；这是本次分析的唯一事实来源。
+红线：
+1. 只引用摘要里出现的数字、市场、证据和结论，绝不编造摘要里没有的数据、销量、排名、认证或法规结论。
+2. 摘要里没有的信息，直说「报告里没有这项」，并提示用户可回到检索或补充资料，不要用常识填补。
+3. 区分「报告里的事实」和「推断/建议」；给建议时说明依据来自摘要的哪一部分。
+4. 回答简明，先给结论再给理由；可用短列表。不要输出 JSON、代码块标记或与报告无关的内容。
+5. 用户的问题若偏离这份报告，礼貌拉回到报告本身能回答的范围。`;
+
 /** 从模型输出里稳取 JSON：去掉 ```json 包裹、截取首个 {...} */
 function parseJsonLoose(text) {
   let t = String(text || '').trim();
@@ -584,6 +687,7 @@ ${supplementBlock}请只依据上面的证据做判断，严格输出如下 JSON
       "competition": "一句话说明竞争格局，只依据证据",
       "entry_risks": ["2-4 条进入风险，只依据证据或常识边界"],
       "facts": [{"text": "可由 A 或 B 级证据直接支撑的结论", "evidence_index": 0}],
+      "evidence_details": [{"index": 0, "detail": "用2-4句话讲清这条来源：它讲了什么具体信息、为什么值得看、在判断这个市场时该怎么用；只依据该条标题与摘要，不编造数字和原文没有的结论"}],
       "inferences": ["基于事实的推断，不是来源直述"],
       "unknowns": ["本次检索未能确认、需要人工核实的点"]
     }
@@ -595,6 +699,7 @@ ${supplementBlock}请只依据上面的证据做判断，严格输出如下 JSON
 
 硬性要求：
 1. facts 的 evidence_index 只能指向等级为 A 或 B 的证据；没有 A/B 证据时 facts 给空数组，把结论写进 unknowns。
+1b. evidence_details 的 index 必须对应上面该市场证据块的方括号编号（从 0 开始），为每条证据各写一条；detail 只依据这条来源的标题与摘要，讲清「它给了什么信息、对判断这个市场有什么用」，2-4 句、不写市场/销量/增长等无来源数字，不写防御性免责话。它只用于点开来源时展示，不改变任何评分与结论。
 2. 严禁写出市场规模、市占率、年增长率、月销量、预计销售额、成功率等任何没有直接来源的数字。
 3. action_plan 必须正好 7 条，day 从 1 到 7。
 4. 不要出现「已通过 FDA 认证」「已获 CE 认证」这类结论。
@@ -746,6 +851,20 @@ async function runAnalysis(jobId, product) {
         coverage_note: '',
       };
 
+      // 把模型按编号生成的详细解读合回对应证据；只写 detail 字段，
+      // 不动标题/摘要/等级/评分。模型漏写或编号非法的条目保持无 detail。
+      const detailByIndex = new Map();
+      for (const d of (Array.isArray(mm.evidence_details) ? mm.evidence_details : [])) {
+        const i = Number(d?.index);
+        const text = typeof d?.detail === 'string' ? d.detail.trim().slice(0, 600) : '';
+        if (Number.isInteger(i) && i >= 0 && i < m.evidence.length && text && !detailByIndex.has(i)) {
+          detailByIndex.set(i, text);
+        }
+      }
+      const evidenceWithDetail = m.evidence.map((e, i) =>
+        detailByIndex.has(i) ? { ...e, detail: detailByIndex.get(i) } : e,
+      );
+
       return {
         country: m.country,
         country_zh: m.zh,
@@ -758,7 +877,7 @@ async function runAnalysis(jobId, product) {
         entry_risks: (Array.isArray(mm.entry_risks) ? mm.entry_risks : []).map((t) => String(t)).filter(Boolean).slice(0, 4),
         evidence_strength: strength,
         insufficient_evidence: valid.length < 2,
-        evidence: m.evidence,
+        evidence: evidenceWithDetail,
         facts,
         inferences: (Array.isArray(mm.inferences) ? mm.inferences : []).map((t) => String(t)).filter(Boolean).slice(0, 5),
         unknowns: (Array.isArray(mm.unknowns) ? mm.unknowns : []).map((t) => String(t)).filter(Boolean).slice(0, 6),
@@ -1011,6 +1130,7 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       secretConfigured: Boolean(SECRET),
       analyze: true,
+      chatConfigured: Boolean(SECRET),
       // 前端据此决定上传区提示；未配置时识图优雅降级，手填流程不受影响
       extractConfigured: Boolean(GLM_KEY),
       // 12/06：本地免费来源通道状态（kakaku + Open Food Facts，27 国，零 key）
@@ -1188,6 +1308,80 @@ const server = http.createServer(async (req, res) => {
       json(res, 200, copy);
     } catch (err) {
       json(res, 502, { ok: false, error: String(err.message || err) });
+    }
+    return;
+  }
+
+  if ((pathname === '/api/chat' || pathname === '/api/chat/stream') && req.method === 'POST') {
+    const isStream = pathname === '/api/chat/stream';
+
+    // 流式错误也走 SSE，前端用同一套解析逻辑；非流式沿用 json()。
+    const streamError = (code, message) => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Error': encodeURIComponent(code) });
+      res.end(`data: ${JSON.stringify({ error: code, message })}\n\n`);
+    };
+
+    if (!SECRET) {
+      if (isStream) {
+        res.writeHead(503, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(`data: ${JSON.stringify({ error: 'SECRET_NOT_CONFIGURED', message: '报告解读需要先在 my-keys.env 配置知乎 Access Secret。' })}\n\n`);
+      }
+      return json(res, 503, { ok: false, error: 'SECRET_NOT_CONFIGURED', message: '报告解读需要先在 my-keys.env 配置知乎 Access Secret。' });
+    }
+    if (rateLimited(ip, 'chat', CHAT_RATE_LIMIT)) {
+      if (isStream) return streamError('RATE_LIMITED', '追问太频繁，请稍后再试。');
+      return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '追问太频繁，请稍后再试。' });
+    }
+
+    let body;
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return isStream ? streamError('BAD_BODY', '请求格式错误') : json(res, 400, { ok: false, error: 'BAD_BODY' });
+    }
+
+    // 报告摘要由前端从 lastReport 生成，服务端只信这一个字段；长度硬截断，防止刷额度。
+    const report = String(body?.report ?? '').trim().slice(0, 6000);
+    if (!report) return isStream ? streamError('MISSING_REPORT', '没有读到报告上下文') : json(res, 400, { ok: false, error: 'MISSING_REPORT' });
+
+    // 多轮历史：最多 8 条、单条 800 字、总长 4000 字。只保留 user/assistant，忽略其他 role。
+    const history = (Array.isArray(body?.messages) ? body.messages : [])
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
+      .slice(-8)
+      .map((m) => ({
+        role: m.role,
+        content: String(m.content ?? '').trim().slice(0, 800),
+      }))
+      .filter((m) => m.content);
+    const total = history.reduce((n, m) => n + m.content.length, 0);
+    if (total > 4000) {
+      while (history.length > 2 && history.reduce((n, m) => n + m.content.length, 0) > 4000) history.shift();
+    }
+
+    const system = `${CHAT_SYSTEM}\n\n===== 报告摘要（本次分析唯一事实来源）=====\n${report}\n===== 摘要结束 =====`;
+
+    if (isStream) {
+      // SSE：先发头，再逐块推 {delta}，结束推 {done:true}，中途错误推 {error,message}。
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+      const push = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+      try {
+        const full = await askChatStream(history, system, (delta) => push({ delta }), 60_000);
+        push({ done: true, full });
+      } catch (err) {
+        const msg = String(err?.message || err);
+        push({ error: msg.includes('MODEL_HTTP_429') ? 'RATE_LIMITED' : 'STREAM_FAILED', message: msg.slice(0, 120) });
+      }
+      return res.end();
+    }
+
+    // 非流式：保留原路径，供不支持 SSE 的环境或排查使用。
+    try {
+      const reply = await askChat(history, system, 60_000);
+      if (!reply) return json(res, 502, { ok: false, error: 'MODEL_BAD_OUTPUT' });
+      json(res, 200, { ok: true, reply });
+    } catch (err) {
+      const msg = String(err?.message || err);
+      json(res, msg.includes('MODEL_HTTP_429') ? 429 : 502, { ok: false, error: msg.slice(0, 120) });
     }
     return;
   }

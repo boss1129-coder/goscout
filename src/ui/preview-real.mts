@@ -46,8 +46,10 @@ writeFileSync(
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GoScout 真实结果渲染</title><style>${CSS}</style>
 <style>.page-label{padding-top:28px;border-top:2px solid #c9d2da;margin-top:0;font-weight:600}
-section[data-file]{padding-bottom:16px}</style></head>
-<body>${blocks.join('')}</body></html>`,
+section[data-file]{padding-bottom:16px}
+:root{--bg-photo:url('../assets/earth-night.jpg');--bg-routes:url('../assets/recon-routes.svg')}</style></head>
+<body>${blocks.join('')}
+<script src="../assets/detail-dialog.js"></script></body></html>`,
 );
 
 console.log(summary.join('\n\n'));

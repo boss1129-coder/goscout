@@ -10,7 +10,12 @@ import { validateResult } from '../contract/validateResult.js';
 import type { GoScoutResult, Status } from '../contract/types.js';
 import { renderReport } from './report.js';
 import { renderFailed, renderHome, renderPage, renderResearching } from './pages.js';
+import { setMascotBase } from './mascot.js';
 import { CSS } from './css.js';
+
+// 预览页写在 preview/ 下，形象素材在仓库根的 assets/kanshan/，相对路径要退一级。
+// 曾在交付版里漏了这行，导致 preview/pages.html 里刘看山全是裂图。
+setMascotBase('../assets/kanshan/');
 
 const base = JSON.parse(
   readFileSync(new URL('../../src/fixtures/goscout_mock_result.json', import.meta.url), 'utf8'),
@@ -107,6 +112,9 @@ writeFileSync(
 .page-label{padding-top:28px;border-top:1px dashed #d5d9de;margin:0 0 8px;color:var(--faint)}
 section[data-page]{padding-bottom:12px}
 section[data-page] .home,section[data-page] .rs,section[data-page] .failed,section[data-page] .planpage{padding-top:16px}
-</style></head><body>${blocks.join('')}</body></html>`,
+/* 预览页在 preview/ 子目录：背景素材路径要退一级（运行时页面用根路径） */
+:root{--bg-photo:url('../assets/earth-night.jpg');--bg-routes:url('../assets/recon-routes.svg')}
+</style></head><body>${blocks.join('')}
+<script src="../assets/detail-dialog.js"></script></body></html>`,
 );
 console.log('已生成 preview/pages.html');

@@ -18,6 +18,7 @@
  *  - 证据分级 A/B/C/未知 用底色 + 文字双重编码
  *  - 所有动效在 prefers-reduced-motion 下关闭，退化为静态构图
  */
+import { DETAIL_DIALOG_CSS } from './detailDialog.js';
 export const CSS = `
 /* ==================== 可插值自定义属性 ====================
    conic-gradient 的角度不能直接 transition：浏览器不知道 --v 是数字，
@@ -30,17 +31,32 @@ export const CSS = `
 
 /* ==================== 设计变量 ==================== */
 :root{
+  /* 030（1206 改蓝）：回到 1205 原版的蓝色主语 —— #2458c9。
+     改回蓝色时不能只换 --a：上一版是绿色体系，深色层（作战室）、
+     雷达霓虹、正文色、背景都带绿味，只换主色会蓝绿混在一起。
+     所以整条色柱一起换：
+       --a        主交互蓝  #2458c9（沿用原版）
+       --a-light  浅蓝      #7ba3e8（与主色保持明暗层级，用于本地证据条）
+       深色层     近黑蓝    #070c18 系，带蓝底而不是绿底
+       雷达霓虹   青蓝      #4aa8ff（原 #4aa8ff 是绿霓虹，换蓝后必须一起换）
+       正文/背景  偏蓝灰    #1b2333 / #f6f8fc（与原版一致，不再用绿灰） */
   --ink:#1b2333;--muted:#667085;--faint:#98a2b3;--line:#e5e9f0;--bg:#f6f8fc;--card:#fff;
+  --accent:#5a8fe0;--accent-deep:#3f74c4;
   /* 浅蓝：本地证据条专用。同色相、不同明度，
-     与主分数条（深蓝 #2458c9）明确区分，灰度打印后仍比深蓝浅一档。 */
+     与主分数条（深蓝）明确区分，灰度打印后仍比深蓝浅一档。 */
   --a-light:#7ba3e8;
   --a:#2458c9;--a-deep:#1b3f94;--a-soft:#e9effb;--a-line:#c9d8f3;
   --snap:#8a5a00;--snap-soft:#fdf3e0;--mock:#7a3d9c;--mock-soft:#f3ebfa;
   --warn:#8a3b12;--warn-soft:#fdf0e8;
-  /* 作战室（深色层） */
+  /* 作战室（深色层）：近黑蓝，不用纯黑，保留一点蓝调 */
   --night:#070c18;--night-2:#0b1426;--night-3:#101c34;
   --radar:#4aa8ff;--radar-soft:rgba(74,168,255,.16);--radar-line:rgba(74,168,255,.26);
   --on-night:#e8eefa;--on-night-dim:#9aabc9;--on-night-faint:#6b7d9c;
+  /* 出海侦察背景层（1206）：夜色地球照片 + 低透明航线，仅作背景、不抢内容。
+     运行时页面（app.html 在根）与 preview/pages.html（在 preview/）分别由
+     各自宿主给出正确路径，所以这里只放根路径，预览页在 <style> 尾部覆盖。 */
+  --bg-photo:url('assets/earth-panorama.jpg');
+  --bg-routes:url('assets/recon-routes.svg');
   --shadow-xs:0 1px 2px rgba(16,24,40,.05);
   --shadow-sm:0 2px 6px rgba(16,24,40,.06);
   --shadow-md:0 8px 24px rgba(16,24,40,.08);
@@ -87,6 +103,37 @@ button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
     linear-gradient(180deg,transparent calc(50% - .5px),var(--radar-line) calc(50% - .5px),var(--radar-line) calc(50% + .5px),transparent calc(50% + .5px));
   opacity:.5}
 @keyframes radar-sweep{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* ==================== 出海侦察背景层（只做背景，不抢内容） ====================
+   两层固定素材：
+   1) 夜色地球（离线随包的 earth-night.jpg，深夜蓝、平均亮度 22/255）
+   2) 航线 SVG（经纬虚线 + 淡蓝飞行弧 + 目标节点）
+   两层都放在 .night-grid 上，随深色区块走；浅色交付物（报告/计划）
+   完全没有这两个类，所以打印/灰度/可读性不受影响。 */
+.night-grid{overflow:hidden;isolation:isolate;z-index:0}
+.night-grid::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:
+    linear-gradient(180deg,rgba(5,11,24,.86) 0%,rgba(6,14,31,.66) 45%,rgba(4,9,20,.92) 100%),
+    var(--bg-photo);
+  background-position:center,0 center;
+  background-size:cover,auto 100vh;background-repeat:no-repeat,repeat-x;
+  background-blend-mode:normal,luminosity;
+  filter:saturate(.85) contrast(1.05);
+  animation:earth-drift 120s linear infinite}
+/* 宽幅地球（2:1 全球夜景）按视口高度铺满，横向平移一个平铺周期首尾无缝衔接，
+   模拟缓慢自转；渐变遮罩层固定在 center 不动，只让地球这一层平移。 */
+@keyframes earth-drift{
+  from{background-position:center,0 center}
+  to{background-position:center,200vh center}}
+.night-grid::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:var(--bg-routes);
+  background-size:cover;background-position:center top;background-repeat:no-repeat;
+  opacity:.24;
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.65) 62%,transparent 100%);
+          mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.65) 62%,transparent 100%)}
+
 /* 细网格：只作背景纹理，靠遮罩淡出，不干扰文字 */
 .night-grid{position:absolute;inset:0;pointer-events:none;
   background-image:
@@ -209,6 +256,11 @@ padding:14px 15px;margin-top:-2px;transition:border-color .16s,background .16s}
 .upload__preview img{max-width:132px;max-height:132px;border-radius:var(--r-sm);
   border:1px solid var(--line);object-fit:cover}
 .upload__preview img[hidden]{display:none}
+/* 多图缩略图墙：主图之外的图片并排展示，最多 3 张，溢出自动换行 */
+.upload__thumbs{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+.upload__thumbs[hidden]{display:none}
+.upload__thumbs img{max-width:72px;max-height:72px;border-radius:var(--r-sm);
+  border:1px solid var(--line);object-fit:cover}
 .upload__result{font-size:12px;color:var(--muted);line-height:1.7;flex:1}
 .upload__result:empty{display:none}
 
@@ -233,8 +285,22 @@ background:var(--a-deep);border-color:var(--a-deep);box-shadow:0 10px 22px -8px 
 .home__trust span::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--a);flex:none;
   box-shadow:0 0 0 3px var(--a-soft)}
 
-/* 案例卡已按组长要求移除，只保留现场检索入口 */
-.home__live-link{margin:40px 0 0;padding:16px 20px;border-radius:var(--r);
+.home__cases{margin:40px 0 0}
+.home__cases h3{font-size:12px;color:var(--muted);font-weight:700;margin:0 0 14px;
+  font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.case-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.case-strip__item{position:relative;background:var(--card);border:1px solid var(--line);
+border-radius:var(--r);padding:18px 18px 16px;box-shadow:var(--shadow-xs);
+transition:transform .18s,box-shadow .18s,border-color .18s;overflow:hidden}
+.case-strip__item:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:var(--a-line)}
+.case-strip__item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--a);opacity:.85}
+.case-strip__name{font-size:14px;font-weight:700;margin:0 0 6px}
+.case-strip__meta{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
+.case-strip__bar{height:6px;background:#eef2f9;border-radius:99px;margin:14px 0 8px;overflow:hidden}
+.case-strip__bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),#4a86e8);border-radius:99px}
+.case-strip__score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
+  font-family:var(--mono);letter-spacing:.01em}
+.home__live-link{margin:18px 0 0;padding:16px 20px;border-radius:var(--r);
   background:linear-gradient(120deg,#0d1830,#122a4d);color:#d6e6fa;
   font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
   border:1px solid rgba(74,168,255,.2)}
@@ -387,26 +453,14 @@ background:var(--warn-soft);color:var(--warn);border:1px solid #f0d8c8}
   border-radius:50%;display:grid;place-items:center;
   background:conic-gradient(var(--a) var(--p),#e6ecf5 0);
   box-shadow:inset 0 0 0 1px rgba(36,88,201,.06);
-  /* 数据到达时环形从 0 扫到目标角度。
+  /* 数据到达时环形从 0 扫到目标角度，播完停在终值。
      --v 由 @property 注册为 <number> 才能插值。
 
-     关键：环形分在首屏之下（实测 ringTop≈984 > 视口 900），
-     如果用普通时间线，报告渲染瞬间就开始播，用户滚到时早就播完了 ——
-     等于没做。所以用滚动驱动时间线：元素进入视口才推进，
-     并且和滚动位置绑定，滚得慢就能看清它是怎么长起来的。
-
-     用 entry 起点 + cover 中段：环形从「刚开始进入视口」一直长到「接近视口中线」，
-     区间跨度比纯 entry 长得多（评分卡 357px 高，entry 只占其高度的 85%，
-     滚一格就跳完，看起来像突然出现）。cover 让增长摊到一个屏幕的距离上，
-     滚得慢就能看清 0→80 的过程；滚得快也至少能看到它在动。
-     不支持 animation-timeline 的浏览器落到下面的普通动画，仍会播一次。 */
-  animation:ring-grow linear both;
-  animation-timeline:view();
-  animation-range:entry 0% cover 55%}
-/* 兜底：不支持滚动时间线时，按时间播 1.1s */
-@supports not (animation-timeline: view()){
-  .score__ring{animation:ring-grow 1.1s cubic-bezier(.22,.61,.36,1) both}
-}
+     用普通时间线（与三市场横向对比条一致）：报告渲染后自动播一次 →
+     长到目标值 → 保持不动，不再跟随滚动。
+     旧版用 animation-timeline:view() 把进度绑在滚动位置上，
+     结果下滑才长、上滑就倒退回去；这里改回按时间播放，播完即定格。 */
+  animation:ring-grow 1.1s cubic-bezier(.22,.61,.36,1) both}
 @keyframes ring-grow{
   from{--v:0}
   /* to 由内联的 --v:目标值 提供，这里不写死，避免覆盖数据 */
@@ -469,7 +523,10 @@ border-radius:6px;padding:8px 11px;border:1px solid #f0d8c8}
 .cov__ok{margin:10px 0 0;font-size:12px;color:#2a5aa8;background:#e7eefc;border:1px solid #c9dcf5;
 border-radius:6px;padding:8px 11px;line-height:1.5}
 .cov__guide{margin:10px 0 0;border:1px solid var(--a-line);border-radius:var(--r-sm);
-background:var(--a-soft);padding:0 12px 10px}
+background:var(--a-soft);padding:0 12px}
+/* 折叠态上下内边距对称（只有 summary 的 9px），标题垂直居中；
+   展开后才有底部 10px 留给详情内容。 */
+.cov__guide[open]{padding-bottom:10px}
 .cov__guide>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--a-deep);
 padding:9px 0;list-style:none}
 .cov__guide>summary::-webkit-details-marker{display:none}
@@ -479,6 +536,24 @@ padding:9px 0;list-style:none}
 .cov__guide-disclaimer{color:var(--warn);font-weight:600}
 .cov__guide-label{margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--a-deep)}
 .cov__entries,.cov__steps{margin:0;padding-left:18px;font-size:12px;line-height:1.75;color:#374151}
+/* 证据口径说明：证据侧的消极/说明性文字默认折叠，不在主视图平铺。
+   折叠态只是一行灰字链接，展开后用中性色正文，不用警告色块。 */
+.cov__notes{margin:10px 0 0;border-top:1px dashed var(--line);padding-top:8px}
+.cov__notes>summary{cursor:pointer;font-size:12px;color:var(--muted);list-style:none;
+  padding:2px 0;user-select:none}
+.cov__notes>summary::-webkit-details-marker{display:none}
+.cov__notes>summary::before{content:'▸  '}
+.cov__notes[open]>summary::before{content:'▾  '}
+.cov__notes>summary:hover{color:var(--a-deep)}
+.cov__notes-body{margin-top:6px}
+.cov__notes-body p{margin:0 0 6px;font-size:12px;line-height:1.6;color:#475467}
+.facts__note{margin:2px 0 0}
+.facts__note>summary{cursor:pointer;font-size:12px;color:var(--muted);list-style:none}
+.facts__note>summary::-webkit-details-marker{display:none}
+.facts__note>summary::before{content:'▸  '}
+.facts__note[open]>summary::before{content:'▾  '}
+.facts__note>summary:hover{color:var(--a-deep)}
+.facts__note p{margin:6px 0 0}
 .cov__probe{margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--line)}
 .cov__probe-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .cov__probe-head strong{font-size:13px;color:#344054}
@@ -544,12 +619,15 @@ padding:10px 0 10px 14px;font-size:14px;background:linear-gradient(90deg,#f5f8fd
 /* ==================== 数据可视化（基于已有结果，不编造） ==================== */
 .viz{border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;margin:20px 0;
  background:var(--card);box-shadow:var(--shadow-xs)}
-.viz__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:16px}
+.viz__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:20px}
 .viz__title{font-size:15px;font-weight:750}
 .viz__note{font-size:11px;color:var(--muted)}
-.viz__row{display:grid;grid-template-columns:72px 1fr 42px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
+/* 行距放开：主行 14px、本地证据子行与主行之间留出正间距，
+   让三个市场成组、组与组之间有呼吸感（原来 -4px 负边距太挤）。 */
+.viz__row{display:grid;grid-template-columns:72px 1fr 42px;gap:10px;align-items:center;margin:18px 0;font-size:13px}
 .viz__label{color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.viz__track{display:block;height:10px;background:#eef2f9;border-radius:99px;overflow:hidden}
+/* 国家分条 11px，本地证据子行维持 5px，拉开主次层级 */
+.viz__track{display:block;height:11px;background:#eef2f9;border-radius:99px;overflow:hidden}
 .viz__fill{display:block;height:100%;min-width:2px;border-radius:99px;background:var(--a);
 transition:width .6s cubic-bezier(.4,0,.2,1);
 /* 条形从 0 长到目标宽度。
@@ -589,7 +667,8 @@ animation:viz-grow .85s cubic-bezier(.22,.61,.36,1) both}
   to{opacity:1;transform:none}
 }
 .viz__row--best .viz__label,.viz__row--best .viz__num{color:var(--a-deep)}
-.viz__row--sub{grid-template-columns:72px 1fr 42px;margin:-4px 0 10px;font-size:11px;color:var(--muted)}
+/* 上边距用负值让本地证据条微上移、贴近对应国家行，体现附属关系（幅度小） */
+.viz__row--sub{grid-template-columns:72px 1fr 42px;margin:-3px 0 24px;font-size:11px;color:var(--muted)}
 .viz__row--sub .viz__track{height:5px}
 .viz__row--sub .viz__num{font-weight:500;color:var(--muted)}
 .viz__row--sub .viz__label{color:var(--faint)}
@@ -631,7 +710,7 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
 
 /* 推荐结论：光晕轻微增强，不改变布局 */
 .rec{transition:box-shadow .25s ease,border-color .25s ease}
-.rec:hover{box-shadow:0 18px 44px -16px rgba(8,18,40,.5);border-color:rgba(74,168,255,.38)}
+.rec:hover{box-shadow:0 18px 44px -16px rgba(8,32,24,.5);border-color:rgba(74,168,255,.38)}
 
 /* 行动计划步骤：左侧竖线变长、整行底色加深 */
 .step{transition:background .18s ease,padding-left .18s ease,border-left-color .18s ease}
@@ -771,6 +850,16 @@ border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch;scrollbar-w
 .report__nav a{flex:none;font-size:12.5px;color:#475467;text-decoration:none;
 background:#f1f4fa;border:1px solid var(--line);border-radius:99px;padding:5px 12px;white-space:nowrap}
 .report__nav a:hover{background:var(--a-soft);border-color:var(--a-line);color:var(--a-deep)}
+/* AI 追问入口：橙红高对比，导航中一眼可见 */
+.report__nav a.report__nav-chat{
+  background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;
+  box-shadow:0 2px 10px -2px rgba(90,143,224,.5)}
+.report__nav a.report__nav-chat:hover{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff}
+/* 报告末尾的大号追问按钮 */
+.btn--chat{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+  background:var(--accent);border:1px solid var(--accent);color:#fff;font-weight:700;
+  padding:10px 18px;border-radius:var(--r-sm);box-shadow:0 4px 14px -4px rgba(90,143,224,.5)}
+.btn--chat:hover{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff;transform:translateY(-1px)}
 /* 锚点跳转要给两条 sticky 让位（角标 41px + 导航 50px + 呼吸），否则标题会被压在导航下面 */
 .market{scroll-margin-top:104px}
 .plan,.rec,.viz{scroll-margin-top:104px}
@@ -833,7 +922,7 @@ border-radius:50%;background:rgba(27,31,36,.09);z-index:0}
 /* 动效开关：深色层的扫描、脉冲在降低动效偏好下全部停下，构图仍成立 */
 @media (prefers-reduced-motion:reduce){
 .radar::before,.home__pulse,.rs__eyebrow::before,.rs__seg--active::after,
-.home__buddy::before,.rs__buddy::before{animation:none}
+.home__buddy::before,.rs__buddy::before,.night-grid::before{animation:none}
 .radar::after,.home__buddy,.rs__buddy{animation:none}
 .home__buddy::before,.rs__buddy::before{background:conic-gradient(from 20deg,rgba(74,168,255,.20) 0deg,rgba(74,168,255,.26) 10deg,transparent 40deg,transparent 360deg)}
 /* 数据增长的入场动画同样关掉：直接显示终值，不做「从 0 长上来」。
@@ -846,6 +935,8 @@ border-radius:50%;background:rgba(27,31,36,.09);z-index:0}
 @media print{
 .score__ring,.score__value,.viz__fill,.viz__num{animation:none!important}
 .viz__fill{transform:none!important}
+/* 详情浮窗不进打印稿 */
+.ev__open,.ev-dialog{display:none!important}
 }
 
-`;
+` + DETAIL_DIALOG_CSS;

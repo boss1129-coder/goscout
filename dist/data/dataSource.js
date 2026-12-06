@@ -91,7 +91,6 @@ export function createMockSource(fixtures, options = {}) {
  */
 export function createRealSource(options = {}) {
     const { baseUrl = '/api', interval = 2000, maxPolls = 150, fetchImpl = fetch, query = '', sampleFixture, schedule = (fn, ms) => setTimeout(fn, ms), cancel = (h) => clearTimeout(h), } = options;
-    // 所有 API 端点都带上平台 sharecode；本地直连（无 query）时不变。
     const suffix = query && !query.startsWith('?') ? `?${query}` : query;
     const apiUrl = (path) => `${baseUrl}${path}${suffix}`;
     const synthesizeFailure = (code, message, step = 1) => ({

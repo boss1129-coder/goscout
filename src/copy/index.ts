@@ -35,7 +35,7 @@ export const HOME = {
     name: { label: '产品名称（必填）', placeholder: '便携式咖啡器具' },
     description: { label: '产品特点（必填）', placeholder: '旅行便携、无需插电、手压萃取' },
     price: { label: '售价与币种（选填）', placeholder: '199 CNY' },
-    image: { label: '产品宣传图（选填）', note: '上传宣传图或详情页截图，识别后只预填空字段，已填内容不会被覆盖；图片只发给识别服务，不保存、不公开。未配置识图服务时可继续手填。' },
+    image: { label: '产品宣传图（选填）', note: '最多上传 3 张宣传图或详情页截图，辅助分析；识别后只预填空字段，已填内容不会被覆盖；图片只发给识别服务，不保存、不公开。' },
     consideredMarkets: { label: '已考虑的市场（选填）', placeholder: '美国、德国' },
   },
   validation: {
@@ -137,9 +137,15 @@ export const EVIDENCE = {
   /** indexed_at 只能出现在折叠区，且必须带这句话。禁止当发布日期显示在主卡片。 */
   indexedAt: (d: string) => `索引时间 ${d}（索引时间，非发布日期）`,
   indexedAtToggle: '查看索引时间',
+  /** 详情浮窗 */
+  detailOpen: '查看详情',
+  detailTitle: '来源详情',
+  detailGenerated: 'AI 解读（依据该来源内容生成，仅供阅读参考）',
+  detailNoGenerated: '本条暂无 AI 解读，以下为来源原文摘要。',
+  detailClose: '关闭',
 } as const;
 
-/** v1.3 新增：覆盖度面板。把「本地证据为零」从模糊的"证据不足"
+/** v1.3 新增：覆盖度面板。把「本地来源数」从模糊的"证据不足"
  *  变成三个可核对的数字。这是本轮最重要的新增。 */
 export const COVERAGE = {
   title: '证据覆盖度',
@@ -153,15 +159,17 @@ export const COVERAGE = {
     foreign: '境外来源',
     unknownScope: '归属不明',
   },
-  localZero: '该市场没有可确认的本地来源，本地证据为零。',
+  localZero: '本轮公开检索未命中该市场的本地来源，本地证据暂记为零。这反映该市场公开资料的可检索程度，不代表该市场不值得进入。',
   manualTag: '人工补证',
   notLocalNote: '人工补证但非本地来源，不能代表该市场。',
   noFacts: '无可追溯事实支撑结论',
+  /** 证据侧的说明性文字默认折叠，不在面板主视图平铺。 */
+  notesToggle: '查看证据口径说明',
   /** A/B 级的计数口径：grade_ab 已含 grade_a，两列不可相加。 */
   abHint: 'A/B 级已包含 A 级，两列不可相加。',
 
   /* --- 本地证据补证指引：把「0」讲清楚，而不是拿数字填平 --- */
-  guideTitle: '本地证据为零，怎么补？',
+  guideTitle: '本地来源检索说明',
   guideIntro: '本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。',
   guideEntriesLabel: '建议先查的官方入口',
   guideStepsLabel: '补证顺序',
@@ -382,9 +390,8 @@ export const CASE_TEASERS = [
   { name: '宠物自动循环饮水机', file: 'preview/real.html', top: '日本', score: 62, note: '自动循环、静音设计' },
 ] as const;
 
-/** 首页信任条：三条都是产品可验证的设计约束，不是效果承诺。 */
+/** 首页信任条：都是产品可验证的设计约束，不是效果承诺。 */
 export const HOME_TRUST = [
   '每条结论可点回原文',
   '事实 / 推断 / 待验证分区',
-  '证据不足如实标注',
 ] as const;

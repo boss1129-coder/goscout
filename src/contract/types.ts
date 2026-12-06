@@ -111,6 +111,12 @@ export interface Evidence {
   date?: string;
   grade: Grade;
   supports?: string;
+  /**
+   * 模型基于来源原文生成的详细解读：这条来源讲了什么、为什么支撑该结论、
+   * 在其等级/归属下该怎么看。仅用于点击卡片后的详情浮窗，不改变事实与评分。
+   * 缺失时浮窗退化为展示 snippet，不编造。
+   */
+  detail?: string;
   /** 索引时间，非发布日期。只允许折叠区展示。 */
   indexed_at?: string;
   authority_level?: number;

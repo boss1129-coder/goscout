@@ -256,6 +256,10 @@
                 "snippet": {
                   "type": "string"
                 },
+                "detail": {
+                  "type": "string",
+                  "description": "可选。后端按来源标题与摘要生成的 2-4 句解读，只在证据详情浮窗展示；不改变评分、等级或 facts。缺失时前端回退展示 snippet。"
+                },
                 "date": {
                   "type": "string",
                   "description": "来源自身的发布日期（YYYY-MM-DD）。只有在来源页面或接口明确给出发布时间时才填；拿不到一律填空字符串，禁止用搜索接口的 EditTime 代替，禁止推测。前端空值时显示『日期未知』。"

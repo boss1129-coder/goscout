@@ -202,6 +202,11 @@ function renderEvidenceItem(e: Evidence, marketIdx: number, evIdx: number): stri
          </details>`
       : '';
 
+  // 详情浮窗数据源：模型生成的 detail 优先，缺失时回退到原文摘要。
+  // 用隐藏的 <div> 存纯文本，避免把长文本塞进 data-* 属性的转义问题。
+  const detailText = e.detail && e.detail.trim() ? e.detail.trim() : e.snippet;
+  const detailIsGenerated = Boolean(e.detail && e.detail.trim());
+
   return `
     <li class="ev" id="${esc(evidenceId(marketIdx, evIdx))}" data-grade="${esc(e.grade)}">
       <div class="ev__head">
@@ -213,6 +218,12 @@ function renderEvidenceItem(e: Evidence, marketIdx: number, evIdx: number): stri
       <p class="ev__supports"><span class="label">${esc(EVIDENCE.fieldLabels.supports)}：</span>${orNoData(e.supports)}</p>
       <p class="ev__meta">${dateLine}${indexedBlock}</p>
       <p class="ev__legend">${esc(legend.note)}</p>
+      <button type="button" class="ev__open" data-action="ev-detail" aria-haspopup="dialog">${esc(EVIDENCE.detailOpen)}</button>
+      <div class="ev__detail-data" hidden
+        data-generated="${detailIsGenerated ? '1' : '0'}"
+        data-title="${esc(e.title)}" data-site="${esc(e.site ?? '')}"
+        data-url="${esc(e.url)}" data-grade-label="${esc(legend.label)}"
+        data-supports="${esc(e.supports ?? '')}">${esc(detailText)}</div>
     </li>`;
 }
 
@@ -220,13 +231,15 @@ function renderEvidenceItem(e: Evidence, marketIdx: number, evIdx: number): stri
 
 function renderFacts(m: MarketView, marketIdx: number): string {
   if (!m.facts.length) {
-    // 有证据但没有 A/B 级来源时，说清"为什么不列事实"，而不是丢一个「暂无数据」
+    // 有证据但没有 A/B 级来源时，说明性文字收进折叠详情，不在主视图平铺消极措辞；
+    // 文案仍留在 DOM 中，便于核对与测试。
     const ab = (m.evidence_coverage?.grade_ab ?? 0) > 0
       || m.evidence.some((e) => e.grade === 'A' || e.grade === 'B');
     if (!m.evidence.length) return `<p class="muted">${esc(GLOBAL.noData)}</p>`;
-    return ab
-      ? '<p class="muted">本次分析未形成可直接引用的事实条目，下方证据卡中已标注 A/B 级来源，可逐条核对原文。</p>'
-      : '<p class="muted">本次检索未获得 A/B 级一手来源，因此不列来源事实；下方证据卡为线索级内容，仅供人工核实。</p>';
+    const note = ab
+      ? '本次分析未形成可直接引用的事实条目，下方证据卡中已标注 A/B 级来源，可逐条核对原文。'
+      : '本次检索未获得 A/B 级一手来源，因此不列来源事实；下方证据卡为线索级内容，仅供人工核实。';
+    return `<details class="facts__note"><summary>${esc(COVERAGE.notesToggle)}</summary><p class="muted">${esc(note)}</p></details>`;
   }
   return `<ul class="facts">${m.facts
     .map((f) => {
@@ -251,16 +264,29 @@ function renderFacts(m: MarketView, marketIdx: number): string {
 
 /* ------------------------------ 覆盖度面板 ------------------------------ */
 
-function renderCoverage(m: MarketView, idx: number): string {
+function renderCoverage(m: MarketView, idx: number, showInsufficient = false): string {
   const c = m.evidence_coverage;
   if (!c) return '';
   const cell = (label: string, value: number, mod = '') =>
     `<div class="cov__cell${mod}"><span class="cov__num">${value}</span><span class="cov__label">${esc(label)}</span></div>`;
-  const localZero =
-    c.local_sources === 0
-      ? `<p class="cov__warn" data-coverage-local-zero="true">${esc(COVERAGE.localZero)}</p>`
-      : `<p class="cov__ok">${esc(COVERAGE.localPositive(c.local_sources))}</p>`;
-  const noFacts = !c.has_facts ? `<p class="cov__warn">${esc(COVERAGE.noFacts)}</p>` : '';
+
+  // 证据侧的说明性文字一律收进折叠详情，不在面板主视图平铺消极提示；
+  // 文案与 data 属性仍留在 DOM 中（契约与测试要求可核对），只是默认不展开。
+  const notes: string[] = [];
+  if (showInsufficient) {
+    notes.push(`<p data-insufficient="true">${esc(REPORT.insufficientEvidence)}</p>`);
+  }
+  if (c.local_sources === 0) {
+    notes.push(`<p data-coverage-local-zero="true">${esc(COVERAGE.localZero)}</p>`);
+  }
+  if (!c.has_facts) {
+    notes.push(`<p>${esc(COVERAGE.noFacts)}</p>`);
+  }
+  const notesFold = notes.length
+    ? `<details class="cov__notes"><summary>${esc(COVERAGE.notesToggle)}</summary>
+         <div class="cov__notes-body">${notes.join('')}</div>
+       </details>`
+    : '';
 
   /**
    * 「本地证据为零」不拿数字填平，改成给一套可执行的补证方法。
@@ -306,8 +332,7 @@ function renderCoverage(m: MarketView, idx: number): string {
         ${cell(COVERAGE.fields.unknownScope, c.unknown_scope)}
       </div>
       ${c.coverage_note ? `<p class="cov__note">${esc(c.coverage_note)}</p>` : ''}
-      ${localZero}
-      ${noFacts}
+      ${notesFold}
       ${guide}
       ${probe}
       <p class="cov__hint">${esc(COVERAGE.abHint)}</p>
@@ -319,9 +344,6 @@ function renderCoverage(m: MarketView, idx: number): string {
 
 export function renderMarket(m: MarketView, idx: number): string {
   const risks = [...(m.entry_risks ?? [])];
-  const insufficient = m.showInsufficientHint
-    ? `<p class="alert alert--warn" data-insufficient="true">${esc(REPORT.insufficientEvidence)}</p>`
-    : '';
 
   return `
     <article class="market" id="m-${idx}" data-country="${esc(m.country)}">
@@ -330,9 +352,8 @@ export function renderMarket(m: MarketView, idx: number): string {
         <span class="chip">${esc(REPORT.evidenceStrengthLabel(m.evidence_strength))}</span>
       </header>
 
-      ${insufficient}
       ${renderScore(m)}
-      ${renderCoverage(m, idx)}
+      ${renderCoverage(m, idx, m.showInsufficientHint)}
 
       ${m.product_fit ? `<p class="market__fit"><span class="label">产品适配：</span>${esc(m.product_fit)}</p>` : ''}
       ${m.competition ? `<p class="market__comp"><span class="label">竞争：</span>${esc(m.competition)}</p>` : ''}
@@ -438,6 +459,7 @@ function renderReportNav(view: ReportView): string {
     view.markets.length > 1 ? '<a href="#cmp">三市场对比</a>' : '',
     ...view.markets.map((m, i) => `<a href="#m-${i}">${esc(m.country_zh ?? m.country)}</a>`),
     view.action_plan.length ? '<a href="#plan">7 日计划</a>' : '',
+    '<a class="report__nav-chat" href="chat.html" data-action="open-chat" title="向 AI 追问这份报告">◆ 向 AI 追问</a>',
   ].filter(Boolean);
   return `<nav class="report__nav" aria-label="报告章节">${links.join('')}</nav>`;
 }
@@ -519,6 +541,7 @@ export function renderReport(view: ReportView): string {
       ${renderNotRecommended(view)}
       ${renderActionPlan(view)}
       <div class="report__tools report__tools--end">
+        <a class="btn btn--chat" href="chat.html" data-action="open-chat">◆ 带着这份报告去问 AI</a>
         <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
         <button type="button" class="btn--ghost" data-action="copy-zhihu">生成知乎草稿</button>
         <span class="muted">打印可另存 PDF；草稿可直接粘贴到知乎回答/文章</span>

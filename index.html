@@ -17,20 +17,38 @@
   }
   *{box-sizing:border-box}
   html,body{height:100%}
+  /* 出海侦察背景：夜色地球（离线素材，均值亮度 22/255）+ 经纬航线。
+     原径向渐变留作底层保底，两层素材只做背景、不参与布局与交互。 */
   body{
-    margin:0;min-height:100%;
+    margin:0;min-height:100%;position:relative;isolation:isolate;
     background:radial-gradient(120% 120% at 50% -10%,var(--night-3) 0%,var(--night-2) 42%,var(--night) 100%);
     color:var(--on-night);
     font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
     display:flex;align-items:center;justify-content:center;
     -webkit-font-smoothing:antialiased;
   }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+    background-image:
+      linear-gradient(180deg,rgba(5,11,24,.88) 0%,rgba(6,14,31,.66) 45%,rgba(4,9,20,.94) 100%),
+      url('assets/earth-panorama.jpg');
+    background-position:center,center;background-size:cover,auto 100vh;background-repeat:no-repeat,repeat-x;
+    background-blend-mode:normal,luminosity;
+    filter:saturate(.85) contrast(1.05);
+    animation:earth-drift 120s linear infinite}
+  /* 宽幅地球按视口高度铺满（宽 200vh），横向平移正好一个平铺周期，首尾无缝衔接 */
+  @keyframes earth-drift{
+    from{background-position:center,0 center}
+    to{background-position:center,200vh center}}
   /* 淡网格背景，向四周淡出 */
   body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;
     background-image:
       linear-gradient(rgba(74,168,255,.05) 1px,transparent 1px),
-      linear-gradient(90deg,rgba(74,168,255,.05) 1px,transparent 1px);
-    background-size:56px 56px;
+      linear-gradient(90deg,rgba(74,168,255,.05) 1px,transparent 1px),
+      url('assets/recon-routes.svg');
+    background-size:56px 56px,56px 56px,cover;
+    background-position:center,center,center top;
+    background-repeat:repeat,repeat,no-repeat;
     -webkit-mask-image:radial-gradient(circle at 50% 38%,#000 0%,transparent 70%);
             mask-image:radial-gradient(circle at 50% 38%,#000 0%,transparent 70%);}
   main{position:relative;z-index:1;width:100%;max-width:560px;padding:56px 24px;text-align:center}
@@ -51,6 +69,13 @@
   @keyframes sweep{to{transform:rotate(360deg)}}
   .badge img{position:relative;z-index:2;width:132px;height:132px;object-fit:contain;
     filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+  /* 封面看山：默认播「打招呼」动图，降低动效偏好时回落到静帧 */
+  .badge .kanshan__still{display:none}
+  @media(prefers-reduced-motion:reduce){
+    .badge .kanshan__anim{display:none}
+    .badge .kanshan__still{display:block}
+    body::after{animation:none}
+  }
 
   .brand{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;
     color:var(--radar);margin:0 0 12px;display:inline-flex;align-items:center;gap:9px}
@@ -97,7 +122,10 @@
 </head>
 <body>
 <main>
-  <div class="badge"><img src="assets/kanshan/kanshan-still.png" alt="刘看山侦察搭档" width="132" height="132"></div>
+  <div class="badge">
+    <img class="kanshan__anim" src="assets/kanshan/kanshan-greet.gif" alt="刘看山侦察搭档" width="132" height="132">
+    <img class="kanshan__still" src="assets/kanshan/kanshan-greet-still.png" alt="" width="132" height="132" aria-hidden="true">
+  </div>
   <p class="brand"><i aria-hidden="true"></i>AI × 出海 · 市场侦察</p>
   <h1>GoScout</h1>
   <p class="tag">AI 出海市场侦察兵</p>

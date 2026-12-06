@@ -207,90 +207,128 @@ export function mount(host, store) {
         render(store.getState());
     };
     /* ------------------------------ 产品图识别（12/05 B 提交，合并进主线） ------------------------------ */
+    /** 一次最多 3 张。超出部分忽略并给出提示，不让用户以为全都传上去了。 */
+    const MAX_IMAGES = 3;
     /** objectURL 换图时释放，避免内存里堆积大图。 */
-    let lastPreviewUrl = '';
+    let lastPreviewUrls = [];
+    const releasePreviews = () => {
+        lastPreviewUrls.forEach((u) => URL.revokeObjectURL(u));
+        lastPreviewUrls = [];
+    };
     /**
-     * 选图 → 后端识图 → 只预填空字段。
-     * 约束：不覆盖用户已填内容；失败不阻断主流程；图片不进 store、不进结果 JSON。
+     * 选图 → 逐张后端识图 → 结果合并预填只填空字段（先图优先，后图补缺）。
+     * 约束：最多 3 张；不覆盖用户已填内容；单张失败不阻断其余；图片不进 store、不进结果 JSON。
      */
-    const handleImagePick = async (file) => {
-        const bad = checkImageFile(file);
-        if (bad) {
-            host.setUploadFeedback?.({ kind: 'error', message: bad, fileName: file.name });
+    const handleImagePick = async (picked) => {
+        const all = picked.filter(Boolean);
+        if (all.length === 0)
+            return;
+        const files = all.slice(0, MAX_IMAGES);
+        const dropped = all.length - files.length;
+        // 先逐张做基础校验，把明显不合规的挡掉，剩下的才送后端。
+        const valid = [];
+        const errors = [];
+        for (const file of files) {
+            const bad = checkImageFile(file);
+            if (bad)
+                errors.push(`${file.name}：${bad}`);
+            else
+                valid.push(file);
+        }
+        if (dropped > 0)
+            errors.push(`最多 3 张，已忽略多出的 ${dropped} 张`);
+        const names = files.map((f) => f.name).join('、');
+        // 预览：最多显示 3 张；第一张作为主预览，其余进预览列表。
+        releasePreviews();
+        const previews = [];
+        for (const file of valid) {
+            try {
+                const u = URL.createObjectURL(file);
+                previews.push(u);
+                lastPreviewUrls.push(u);
+            }
+            catch {
+                /* 预览失败不影响识别 */
+            }
+        }
+        const withFeedback = (state) => {
+            host.setUploadFeedback?.({
+                ...state,
+                previewUrl: previews[0],
+                previewUrls: previews,
+                fileName: names,
+            });
+        };
+        if (valid.length === 0) {
+            withFeedback({ kind: 'error', message: errors[0] || '没有可识别的图片', summary: errors.join('；') });
             return;
         }
-        let previewUrl = '';
-        try {
-            if (lastPreviewUrl)
-                URL.revokeObjectURL(lastPreviewUrl);
-            previewUrl = URL.createObjectURL(file);
-            lastPreviewUrl = previewUrl;
-        }
-        catch {
-            /* 预览失败不影响识别 */
-        }
-        const reading = {
+        withFeedback({
             kind: 'reading',
-            message: '正在识别图片内容…',
-            previewUrl,
-            fileName: file.name,
-        };
-        host.setUploadFeedback?.(reading);
-        // 部署网关要求同源接口也带 sharecode；本地直连时退化为 /api/extract。
-        const out = await extractFromImage(file, {
-            endpoint: apiUrl(host.apiUrl?.('/api/extract') ?? '/api/extract'),
+            message: valid.length > 1 ? `正在识别 ${valid.length} 张图片…` : '正在识别图片内容…',
+            summary: errors.length ? errors.join('；') : undefined,
         });
-        if (!out.ok) {
-            host.setUploadFeedback?.({
+        // 部署网关要求同源接口也带 sharecode；本地直连时退化为 /api/extract。
+        const endpoint = apiUrl(host.apiUrl?.('/api/extract') ?? '/api/extract');
+        const succeeded = [];
+        const failed = [];
+        // 逐张识别（后端是同步识图接口，串行避免限流）；单张失败只记下来。
+        for (const file of valid) {
+            try {
+                const out = await extractFromImage(file, { endpoint });
+                if (!out.ok) {
+                    failed.push(`${file.name}：${out.error || '识别失败'}`);
+                    continue;
+                }
+                succeeded.push(out.fields);
+            }
+            catch {
+                failed.push(`${file.name}：识别异常`);
+            }
+        }
+        if (succeeded.length === 0) {
+            withFeedback({
                 kind: 'error',
-                message: out.error || '识别失败，请改用手填',
-                previewUrl,
-                fileName: file.name,
+                message: '图片未识别到产品信息，请改用手填',
+                summary: [...errors, ...failed].join('；') || undefined,
             });
             return;
         }
-        const f = out.fields;
-        const merged = mergeIntoForm({
+        // 逐张合并：mergeIntoForm 只填空字段，所以先成功的图优先，后图只补空缺。
+        let product = {
             name: form.product.name ?? '',
             description: form.product.description ?? '',
             price: form.product.price ?? '',
-        }, f);
-        // 表单里没有品类/卖点字段，把它们与 supplement 一起作为「图片补充信息」
-        // 交给分析模型参考；不塞进 AnalyzeInput 的未知字段，也不参与评分。
-        const extra = [
-            ...(f.category ? [`品类：${f.category}`] : []),
-            ...f.sellingPoints.map((s) => `卖点：${s}`),
-            ...(f.supplement ?? []),
-        ].filter(Boolean);
-        const supplement = Array.from(new Set(extra)).slice(0, 8);
+        };
+        const supplements = [];
+        const parts = [];
+        for (const f of succeeded) {
+            product = mergeIntoForm(product, f);
+            supplements.push(...(f.category ? [`品类：${f.category}`] : []), ...f.sellingPoints.map((s) => `卖点：${s}`), ...(f.supplement ?? []));
+            const got = [f.name, f.description, f.price, f.category].filter(Boolean).length;
+            if (got)
+                parts.push(`${f.name ? `「${f.name}」` : '图片'}：${got} 项`);
+        }
+        const supplement = Array.from(new Set(supplements)).slice(0, 8);
         form = {
             ...form,
             errors: form.errors.filter((e) => !['name', 'description'].includes(e.field)),
-            product: { ...form.product, ...merged },
+            product: { ...form.product, ...product },
             imageSupplement: supplement,
         };
-        const got = [f.name, f.description, f.price, f.category].filter(Boolean).length;
-        const parts = [
-            f.name && `名称「${f.name}」`,
-            f.price && `售价「${f.price}」`,
-            f.category && `品类「${f.category}」`,
-            f.sellingPoints.length ? `${f.sellingPoints.length} 条卖点` : '',
-            (f.supplement?.length ?? 0) ? `另识别 ${f.supplement.length} 条补充信息` : '',
-        ].filter(Boolean);
+        const allNotes = [...errors, ...failed];
+        const summary = [parts.join(' · '), allNotes.join('；')].filter(Boolean).join('；');
         const feedback = {
-            kind: got === 0 ? 'error' : 'done',
-            message: got === 0 ? '图上未识别到产品信息，请改用手填' : '已识别并预填，可直接修改',
-            previewUrl,
-            summary: got === 0 ? '' : parts.join(' · '),
-            fileName: file.name,
+            kind: 'done',
+            message: `已识别 ${succeeded.length}/${valid.length} 张，可直接使用或修改`,
+            summary,
         };
-        host.setUploadFeedback?.(feedback);
+        withFeedback(feedback);
         // 预填了字段就重渲染表单让用户确认/修改；识别只做预填，不直接提交。
-        const gotAny = Boolean(merged.name || merged.description || merged.price);
-        if (gotAny) {
+        if (product.name || product.description || product.price || allNotes.length) {
             render(store.getState());
             // 整页重渲染会清空上传区，把反馈与预览回填回去。
-            host.setUploadFeedback?.(feedback);
+            withFeedback(feedback);
         }
     };
     const copyPlan = async () => {
@@ -418,14 +456,27 @@ export function mount(host, store) {
                 submit();
                 return;
             case 'pick-image': {
-                const file = host.readFile?.('#f-image');
-                if (file)
-                    void handleImagePick(file);
+                const files = host.readFiles?.('#f-image') ?? [];
+                if (files.length)
+                    void handleImagePick(files);
                 return;
             }
             case 'fill-example':
                 fillExample();
                 return;
+            case 'open-chat': {
+                // 把当前报告作为快照带进会话页；会话页只读它，不重新检索、不重新评分。
+                // 存储不可用时（隐私模式）不阻塞跳转，会话页会给降级提示。
+                try {
+                    if (typeof sessionStorage !== 'undefined' && lastReport) {
+                        sessionStorage.setItem('goscout.chat.report', JSON.stringify(lastReport));
+                    }
+                }
+                catch {
+                    /* 忽略：会话页自行降级 */
+                }
+                return; // 不阻止 <a href="chat.html"> 的默认跳转
+            }
             case 'print-report':
                 // 浏览器原生打印 → 用户选「另存为 PDF」。
                 // 零依赖、离线可用、不需要任何 key；打印样式在 css.ts 的 @media print 里。

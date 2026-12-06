@@ -85,14 +85,14 @@ export function renderHome(state = { product: {}, errors: [] }) {
                 value="${esc((p.considered_markets ?? []).join('、'))}"
                 placeholder="${esc(HOME.fields.consideredMarkets.placeholder)}" />`, '', '04')}
             <div class="field field--full field--upload" data-upload-zone>
-              <label for="f-image" class="upload__label">可选：上传图片辅助识别</label>
+              <label for="f-image" class="upload__label">可选：上传图片辅助分析（最多 3 张）</label>
               <div class="upload__pick-row">
                 <label class="upload__pick" for="f-image">
                   <span class="upload__pick-icon" aria-hidden="true"></span>
                   选择图片
                 </label>
                 <span class="upload__filename" data-upload-filename>未选择文件</span>
-                <input id="f-image" name="image" type="file" class="upload__native"
+                <input id="f-image" name="image" type="file" class="upload__native" multiple
                   accept="image/jpeg,image/png,image/webp,image/gif" data-action="pick-image" />
               </div>
               <p class="field__note">${esc(HOME.fields.image.note)}</p>
@@ -113,9 +113,11 @@ export function renderHome(state = { product: {}, errors: [] }) {
 
         <div class="home__trust">${trust}</div>
 
-        <p class="home__live-link"><span>想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
-          <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
-        </p>
+        <section class="home__cases">
+          <p class="home__live-link"><span>想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
+            <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
+          </p>
+        </section>
       </div>
     </main>`;
 }

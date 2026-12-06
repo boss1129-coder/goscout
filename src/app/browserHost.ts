@@ -75,11 +75,11 @@ export function createBrowserHost(root: HTMLElement): MountHost {
       };
     },
 
-    /** 读文件框里的第一个文件。非 file 输入或无选择返回 undefined。 */
-    readFile(selector) {
+    /** 读文件框里的全部文件（多选）。非 file 输入或无选择返回空数组。 */
+    readFiles(selector) {
       const el = root.querySelector(selector) as HTMLInputElement | null;
-      if (!el || el.type !== 'file') return undefined;
-      return el.files?.[0];
+      if (!el || el.type !== 'file') return [];
+      return Array.from(el.files ?? []);
     },
 
     /** 把识图进度画到上传区。全部走 data-* 钩子，不依赖具体结构。 */
@@ -95,7 +95,7 @@ export function createBrowserHost(root: HTMLElement): MountHost {
         status.className = `upload__status upload__status--${state.kind}`;
       }
       if (preview) {
-        // 没有预览图就整块收起；否则会露出一个空的破图占位
+        // 单张仍用原来的单图槽（兼容只传 previewUrl 的调用）
         const show = Boolean(state.previewUrl);
         preview.hidden = !show;
         if (img) {
@@ -103,6 +103,16 @@ export function createBrowserHost(root: HTMLElement): MountHost {
           if (show) img.src = state.previewUrl as string;
           else img.removeAttribute('src');
         }
+        // 多图：在主图后面追加缩略图墙，最多 3 张。
+        let wall = preview.querySelector('.upload__thumbs') as HTMLElement | null;
+        if (!wall) {
+          wall = document.createElement('div');
+          wall.className = 'upload__thumbs';
+          preview.appendChild(wall);
+        }
+        const urls = state.previewUrls && state.previewUrls.length > 1 ? state.previewUrls : [];
+        wall.innerHTML = urls.map((u) => `<img src="${u}" alt="产品图预览" />`).join('');
+        wall.hidden = urls.length === 0;
       }
       if (result) {
         result.textContent = state.summary || '';

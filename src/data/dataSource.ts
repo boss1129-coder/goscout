@@ -161,10 +161,7 @@ export interface RealSourceOptions {
   /** 最多轮询多少次后判超时，默认 150 次 ≈ 5 分钟。 */
   maxPolls?: number;
   fetchImpl?: typeof fetch;
-  /**
-   * 平台分享链接的附加查询串（如 sharecode=xxx）。
-   * 网关对每个 API 请求都校验，前端必须把参数一路带上，否则 403。
-   */
+  /** 平台分享链接的附加查询串（如 sharecode=xxx），网关对每个 API 请求都校验。 */
   query?: string;
   /** 降级示例模式的数据，复用同一份 mock，使角标仍显示为示例数据。 */
   sampleFixture?: unknown;
@@ -193,7 +190,6 @@ export function createRealSource(options: RealSourceOptions = {}): DataSource {
     cancel = (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   } = options;
 
-  // 所有 API 端点都带上平台 sharecode；本地直连（无 query）时不变。
   const suffix = query && !query.startsWith('?') ? `?${query}` : query;
   const apiUrl = (path: string): string => `${baseUrl}${path}${suffix}`;
 

@@ -181,6 +181,12 @@ check('图例说明深蓝=匹配分', vizHtml.includes('优先验证匹配分'))
 check('图例说明浅蓝=本地来源条', /浅蓝/.test(vizHtml));
 check('图例说明灰点=无数据', /灰点/.test(vizHtml));
 
+/* ---------------- 12/06 追加：证据详情浮窗与追问入口 ---------------- */
+console.log('\n[详情/追问] 新增 UI 能力');
+check('证据卡带详情按钮', vizHtml.includes('data-action="ev-detail"'));
+check('详情数据带模型生成标记', /class="ev__detail-data"[^>]*data-generated="1"/.test(vizHtml));
+check('报告提供追问入口', vizHtml.includes('data-action="open-chat"'));
+
 /* ---------------- 12/06：报告另存为 PDF ---------------- */
 
 console.log('\n[PDF] 报告打印');
@@ -188,9 +194,6 @@ const pdfHtml = render(clone());
 check('报告页有「保存为 PDF」按钮', pdfHtml.includes('data-action="print-report"'));
 check('按钮文案正确', pdfHtml.includes('保存为 PDF'));
 check('有提示说明另存为 PDF', pdfHtml.includes('打印可另存 PDF'));
-check('报告页有「生成知乎草稿」按钮', pdfHtml.includes('data-action="copy-zhihu"'));
-check('知乎草稿按钮文案正确', pdfHtml.includes('生成知乎草稿'));
-check('提示说明草稿用途', pdfHtml.includes('草稿可直接粘贴到知乎回答/文章'));
 // 位置：导出按钮放在报告末尾（行动计划之后、页脚之前），符合「读完再存」的顺序。
 // 放在页头会让读者还没看内容就先看到导出入口，也挤占首屏。
 const atTools = pdfHtml.indexOf('data-action="print-report"');
@@ -199,6 +202,10 @@ const atFoot = pdfHtml.indexOf('report__foot');
 check('导出按钮在行动计划之后', atPlan > -1 && atTools > atPlan, `plan=${atPlan} tools=${atTools}`);
 check('导出按钮在页脚之前', atFoot > -1 && atTools < atFoot, `tools=${atTools} foot=${atFoot}`);
 check('导出区带末尾标记类', pdfHtml.includes('report__tools--end'));
+
+check('报告页有「生成知乎草稿」按钮', pdfHtml.includes('data-action="copy-zhihu"'));
+check('知乎草稿按钮文案正确', pdfHtml.includes('生成知乎草稿'));
+check('提示说明草稿用途', pdfHtml.includes('草稿可直接粘贴到知乎回答/文章'));
 
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
 process.exit(fail > 0 ? 1 : 0);
