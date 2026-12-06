@@ -22,7 +22,7 @@ function apiUrl(path) {
     if (typeof location === 'undefined')
         return path;
     const sharecode = new URLSearchParams(location.search).get('sharecode');
-    if (!sharecode)
+    if (!sharecode || /[?&]sharecode=/.test(path))
         return path;
     return `${path}${path.includes('?') ? '&' : '?'}sharecode=${encodeURIComponent(sharecode)}`;
 }

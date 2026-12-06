@@ -38,7 +38,7 @@ import type { AppState, ProgressState, Store } from '../data/store.js';
 function apiUrl(path: string): string {
   if (typeof location === 'undefined') return path;
   const sharecode = new URLSearchParams(location.search).get('sharecode');
-  if (!sharecode) return path;
+  if (!sharecode || /[?&]sharecode=/.test(path)) return path;
   return `${path}${path.includes('?') ? '&' : '?'}sharecode=${encodeURIComponent(sharecode)}`;
 }
 
