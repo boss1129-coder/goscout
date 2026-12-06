@@ -1344,19 +1344,29 @@ const server = http.createServer(async (req, res) => {
     const report = String(body?.report ?? '').trim().slice(0, 6000);
     if (!report) return isStream ? streamError('MISSING_REPORT', '没有读到报告上下文') : json(res, 400, { ok: false, error: 'MISSING_REPORT' });
 
-    // 多轮历史：最多 8 条、单条 800 字、总长 4000 字。只保留 user/assistant，忽略其他 role。
-    const history = (Array.isArray(body?.messages) ? body.messages : [])
-      .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
+    // 双保险②：识别前端的报告锚定消息，多轮截断时永远保留它。
+    // 线上网关可能忽略 report/system 字段，锚点是 user 消息正文，模型一定能看到。
+    const rawMessages = (Array.isArray(body?.messages) ? body.messages : [])
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant'));
+    const isAnchor = (m) => m.role === 'user' && String(m.content ?? '').startsWith('【GoScout 报告上下文锚点');
+    const anchorRaw = rawMessages.find(isAnchor);
+    const anchor = anchorRaw
+      ? { role: 'user', content: String(anchorRaw.content).trim().slice(0, 6000) }
+      : {
+          // 兜底：前端没发锚点时，后端自动把报告注入第一条消息。
+          role: 'user',
+          content: `【GoScout 报告上下文锚点｜服务端兜底】\n只依据下面的报告回答；报告没有提到的国家、市场、主题不要展开；问到报告外的问题，要温和拉回这份报告。\n===== 报告摘要 =====\n${report}\n===== 摘要结束 =====`.slice(0, 6000),
+        };
+
+    // 其余会话最多 8 条、单条 800 字、总长 4000 字；截断只动普通问答，不动锚点。
+    const rest = rawMessages
+      .filter((m) => !isAnchor(m))
       .slice(-8)
-      .map((m) => ({
-        role: m.role,
-        content: String(m.content ?? '').trim().slice(0, 800),
-      }))
+      .map((m) => ({ role: m.role, content: String(m.content ?? '').trim().slice(0, 800) }))
       .filter((m) => m.content);
-    const total = history.reduce((n, m) => n + m.content.length, 0);
-    if (total > 4000) {
-      while (history.length > 2 && history.reduce((n, m) => n + m.content.length, 0) > 4000) history.shift();
-    }
+    const restLen = () => rest.reduce((n, m) => n + m.content.length, 0);
+    while (rest.length > 2 && restLen() > 4000) rest.shift();
+    const history = [anchor, ...rest];
 
     const system = `${CHAT_SYSTEM}\n\n===== 报告摘要（本次分析唯一事实来源）=====\n${report}\n===== 摘要结束 =====`;
 

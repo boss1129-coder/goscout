@@ -327,6 +327,16 @@
     return msg;
   }
 
+  // 双保险①：报告摘要与硬约束写进第一条 user 消息正文。
+  // 线上网关可能忽略 report/system 字段，但消息正文一定会带给模型。
+  function anchorMessage(){
+    var rules =
+      '【GoScout 报告上下文锚点｜请始终以这里为准】\n' +
+      '只依据下面的报告回答；报告没有提到的国家、市场、主题不要展开；问到报告外的问题，要温和拉回这份报告。\n' +
+      '===== 报告摘要 =====\n' + (reportText || '（无报告上下文）') + '\n===== 摘要结束 =====';
+    return {role:'user', content: rules.slice(0, 6000)};
+  }
+
   function send(){
     var text = input.value.trim();
     if(!text || busy) return;
@@ -353,7 +363,7 @@
     caretHint.textContent = '正在连接解读服务…';
     wrap.appendChild(caretHint);
 
-    var msgs = history.concat([{role:'user', content:text}]);
+    var msgs = [anchorMessage()].concat(history, [{role:'user', content:text}]);
     var full = '';
     var gotDelta = false;
 
@@ -431,6 +441,20 @@
     input.style.height = 'auto';
     input.style.height = Math.min(140, input.scrollHeight) + 'px';
   });
+
+  // 站内链接（返回报告）也要带上 sharecode，防止「链接不完整」。
+  (function(){
+    var q = location.search || '';
+    if (!q || q.length < 2) return;
+    Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function(a){
+      var href = a.getAttribute('href') || '';
+      if (!href || /^(https?:|mailto:|#)/i.test(href)) return;
+      var hashAt = href.indexOf('#');
+      var hash = hashAt >= 0 ? href.slice(hashAt) : '';
+      var base = hashAt >= 0 ? href.slice(0, hashAt) : href;
+      a.setAttribute('href', base + (base.indexOf('?') >= 0 ? '&' : '?') + q.slice(1) + hash);
+    });
+  })();
 
   loadReport();
   openIntro();
