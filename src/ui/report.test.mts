@@ -169,16 +169,16 @@ check('无市场时显示明确提示', (() => {
 console.log('\n[VIZ] 对比条颜色');
 const vizHtml = render(clone());
 check('对比条存在', vizHtml.includes('data-viz="comparison"'));
-// 主分数条：深绿 .viz__fill，不带修饰类
-// 本地证据条：必须带 .viz__fill--local（浅绿），不能与主分数同色
-check('本地证据条用浅绿类', vizHtml.includes('viz__fill--local'));
-check('浅绿条不是主分数条的同款类名',
+// 主分数条：深蓝 .viz__fill，不带修饰类
+// 本地证据条：必须带 .viz__fill--local（浅蓝），不能与主分数同色
+check('本地证据条用浅蓝类', vizHtml.includes('viz__fill--local'));
+check('浅蓝条不是主分数条的同款类名',
   /viz__fill viz__fill--local/.test(vizHtml));
 // 本地来源为 0 的市场：加 muted，显示灰点
 check('本地来源为 0 时走灰点', /viz__fill viz__fill--local viz__fill--muted/.test(vizHtml));
-// 图例必须同时说明三种状态，否则读者会以为浅绿是另一条分数
-check('图例说明深绿=匹配分', vizHtml.includes('优先验证匹配分'));
-check('图例说明浅绿=本地来源条', /浅绿/.test(vizHtml));
+// 图例必须同时说明三种状态，否则读者会以为浅蓝是另一条分数
+check('图例说明深蓝=匹配分', vizHtml.includes('优先验证匹配分'));
+check('图例说明浅蓝=本地来源条', /浅蓝/.test(vizHtml));
 check('图例说明灰点=无数据', /灰点/.test(vizHtml));
 
 /* ---------------- 12/06：报告另存为 PDF ---------------- */
