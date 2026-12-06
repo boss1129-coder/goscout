@@ -76,6 +76,8 @@ function toProgress(status: Status): ProgressState {
 
 export function createStore(source: DataSource) {
   let state = initialState();
+  /** 数据源可在首屏渲染后切换（后台探测到真实后端时），不影响已开始的任务。 */
+  let currentSource = source;
   const listeners = new Set<Listener>();
   let unsubscribe: Unsubscribe | undefined;
 
@@ -146,7 +148,7 @@ export function createStore(source: DataSource) {
 
   /** 订阅某次任务的结果流；settled 后自动退订。 */
   function attach(jobId: string): void {
-    unsubscribe = source.subscribe(jobId, (snap: Snapshot) => {
+    unsubscribe = currentSource.subscribe(jobId, (snap: Snapshot) => {
       applyOutcome(snap.outcome, snap.jobId);
       if (snap.settled) {
         unsubscribe?.();
@@ -157,6 +159,16 @@ export function createStore(source: DataSource) {
 
   return {
     getState: () => state,
+
+    /** 后台探测到真实后端后切源；只影响之后新发起的分析，不中断进行中的任务。 */
+    setSource(next: DataSource): void {
+      currentSource = next;
+    },
+
+    /** 当前数据源类型，供「刷新恢复」等只在真实模式下才做的逻辑判断。 */
+    sourceKind(): DataSource['kind'] {
+      return currentSource.kind;
+    },
 
     subscribe(listener: Listener): Unsubscribe {
       listeners.add(listener);
@@ -172,7 +184,7 @@ export function createStore(source: DataSource) {
 
       let jobId: string;
       try {
-        jobId = await source.start(input);
+        jobId = await currentSource.start(input);
       } catch {
         patch({ phase: 'failed', error: { code: 'SEARCH_UNAVAILABLE' } });
         return;
@@ -202,7 +214,7 @@ export function createStore(source: DataSource) {
 
     /** 错误态「查看示例报告」：展示降级示例，必须保留示例角标。 */
     async viewSample(): Promise<void> {
-      const outcome = await source.loadSample();
+      const outcome = await currentSource.loadSample();
       if (outcome.kind !== 'report') {
         patch({ phase: 'failed', error: { code: 'SCHEMA_INVALID' } });
         return;

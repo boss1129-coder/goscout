@@ -3,8 +3,11 @@
 <title>GoScout 真实结果渲染</title><style>
 /* ==================== 设计变量 ==================== */
 :root{
-  --ink:#141a20;--muted:#667085;--faint:#98a2b3;--line:#e4e8ec;--bg:#f7f8f7;--card:#fff;
-  --a:#0f6b4f;--a-deep:#0a4d39;--a-soft:#e8f3ee;--a-line:#cfe4da;
+  /* 刘看山侦察行动：白底为主 + 蓝（主交互/可靠）+ 侦探棕（案卷/强调）+ 便签米色（待验证/注记） */
+  --ink:#1b2333;--muted:#667085;--faint:#98a2b3;--line:#e5e9f0;--bg:#f6f8fc;--card:#fff;--paper:#fff;
+  --a:#2458c9;--a-deep:#1b3f94;--a-soft:#e9effb;--a-line:#c9d8f3;
+  --brown:#7a5a3a;--brown-deep:#5a3f24;--brown-soft:#f5ecdf;--brown-line:#e3d2bb;
+  --beige:#fdf6e3;--beige-deep:#f2e3bf;--beige-ink:#6b5a1c;
   --snap:#8a5a00;--snap-soft:#fdf3e0;--mock:#7a3d9c;--mock-soft:#f3ebfa;
   --warn:#8a3b12;--warn-soft:#fdf0e8;
   --shadow-xs:0 1px 2px rgba(16,24,40,.05);
@@ -13,6 +16,8 @@
   --r-sm:8px;--r:12px;--r-lg:16px;
 }
 *{box-sizing:border-box}
+/* hidden 属性必须压过组件自己的 display:flex/grid（否则上传预览的隐藏态会露出来显示裂图） */
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -21,7 +26,7 @@ h1{font-size:24px;margin:18px 0 6px;letter-spacing:-.01em}
 h2{font-size:18px;margin:0 0 8px;letter-spacing:-.01em}
 h3{font-size:17px;margin:0}
 h4{font-size:14px;margin:0 0 6px;letter-spacing:.02em}
-a{color:#0b4f8a}
+a{color:var(--a-deep)}
 .muted{color:var(--muted)}
 .label{font-weight:600}
 .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
@@ -42,7 +47,6 @@ color:var(--a-deep);font-size:11px;font-weight:600}
 .home__buddy img{display:block;width:72px;height:72px;object-fit:contain;image-rendering:auto}
 .home__brand{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;
 letter-spacing:.08em;color:var(--a);text-transform:uppercase;margin-bottom:14px}
-.home__brand::before{content:"";width:20px;height:2px;background:var(--a);border-radius:2px}
 .home__head h1{font-size:36px;line-height:1.2;margin:0 0 12px;font-weight:750;letter-spacing:-.025em}
 .home__lead{font-size:16px;color:#374151;margin:0 0 8px;max-width:660px}
 .home__sub{font-size:13px;color:var(--muted);margin:0;max-width:660px}
@@ -103,14 +107,21 @@ padding:14px 16px;box-shadow:var(--shadow-xs)}
 .case-strip__bar{height:5px;background:#eef1f4;border-radius:99px;margin:10px 0 6px;overflow:hidden}
 .case-strip__bar i{display:block;height:100%;background:var(--a);border-radius:99px}
 .case-strip__score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.home__live-link{margin:12px 0 0;padding:10px 14px;background:#eef6f2;border:1px solid var(--a-line);
-border-radius:var(--r-sm);font-size:13px;color:#1a4d3c}
+.home__live-link{margin:12px 0 0;padding:10px 14px;background:var(--a-soft);border:1px solid var(--a-line);
+border-radius:var(--r-sm);font-size:13px;color:var(--a-deep)}
 .home__live-link a{font-weight:700}
 .home__live-sub{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
 .home__live-sub a{font-weight:500;color:var(--muted)}
 
 /* ==================== B 研究中 ==================== */
-.rs{max-width:720px;margin:0 auto;padding:44px 24px 64px}
+.rs{max-width:720px;margin:0 auto;padding:44px 24px 64px;position:relative}
+/* 研究中页顶部一圈淡淡的镜头圆环，呼应「侦察」主题，纯装饰 */
+.rs::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);
+width:250px;height:250px;pointer-events:none;border-radius:50%;
+background-image:
+  radial-gradient(circle at 50% 50%, transparent 42px, rgba(36,88,201,.07) 43px, transparent 44px),
+  radial-gradient(circle at 50% 50%, transparent 74px, rgba(36,88,201,.05) 75px, transparent 76px),
+  radial-gradient(circle at 50% 50%, transparent 106px, rgba(36,88,201,.04) 107px, transparent 108px)}
 .rs__head-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .rs__buddy{flex:none;width:64px;height:64px;background:var(--a-soft);border-radius:var(--r);
 display:flex;align-items:center;justify-content:center}
@@ -131,8 +142,9 @@ box-shadow:0 0 0 0 transparent;transition:all .25s}
 .stage--done .stage__dot{background:#9fb8ac}
 .stage--active{color:var(--a-deep);font-weight:700;background:var(--a-soft)}
 .stage--active .stage__dot{background:var(--a);box-shadow:0 0 0 4px rgba(15,107,79,.15)}
-.rs__query{margin:18px 0 0;font-size:12px;color:var(--muted);background:#f0f3f5;
-border-radius:var(--r-sm);padding:9px 12px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.rs__query{margin:18px 0 0;font-size:12px;color:var(--beige-ink);background:var(--beige);
+border:1px solid var(--beige-deep);border-radius:var(--r-sm);padding:9px 12px;
+font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
 .rs__query::before{content:"检索中 · ";color:var(--a);font-weight:700;font-family:inherit}
 
 /* ==================== 失败态 ==================== */
@@ -164,9 +176,11 @@ padding:10px 14px;margin:0 -20px 20px;font-size:13px;border-bottom:1px solid var
 .report__head{padding:24px 0 8px}
 .report__head h1{font-size:30px;margin:0 0 6px;letter-spacing:-.025em}
 .report__head p{margin:2px 0}
-.rec{background:linear-gradient(135deg,#e8f3ee,#f3f9f6);border:1px solid var(--a-line);
+.rec{background:linear-gradient(135deg,#eef3fc,#f7faff);border:1px solid var(--a-line);
 border-radius:var(--r);padding:18px 20px;margin:20px 0;box-shadow:var(--shadow-xs)}
 .rec__head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rec__title{display:flex;align-items:center;gap:8px}
+.rec__title .ico{color:var(--a);font-size:18px}
 .rec__buddy{flex:none;width:48px;height:48px;opacity:.95;
 background:url('assets/kanshan-idle.gif') center/contain no-repeat}
 .rec__country{font-size:24px;font-weight:750;color:var(--a-deep);margin:0 0 6px}
@@ -199,11 +213,14 @@ background:#f0f3f5;border-radius:6px;padding:6px 10px;color:#344054;margin:8px 0
 .dim__num{text-align:right;font-variant-numeric:tabular-nums;color:#475467;font-weight:600}
 .dim__calc{text-align:right;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
 font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.dim--total{border-top:1px dashed var(--line);padding-top:9px;margin-top:3px}
+.dim__label--total{font-weight:700;color:var(--ink)}
+.dim__num--total{font-weight:800;color:var(--a-deep)}
 .conclusions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .conclusion{border-radius:var(--r-sm);padding:13px 15px;font-size:14px;border:1px solid var(--line)}
-.conclusion--facts{background:#f7f9fb;border-color:#dde5ee;border-left:3px solid #4b7fa8}
-.conclusion--inferences{background:#fbf8f2;border-color:#ece0ca;border-left:3px solid #b58b45}
-.conclusion--unknowns{background:#fbf6f7;border-color:#eed6d9;border-left:3px solid #b96b73}
+.conclusion--facts{background:#f7f9fc;border-color:#d7e2f2;border-left:3px solid var(--a)}
+.conclusion--inferences{background:#faf6ee;border-color:#e9dfca;border-left:3px solid var(--brown)}
+.conclusion--unknowns{background:var(--beige);border-color:#ecdfc0;border-left:3px solid #c9a94d}
 .conclusion__note{font-size:12px;color:var(--muted);margin:0 0 8px}
 .conclusion ul{margin:0;padding-left:18px}
 .conclusion li{margin-bottom:5px}
@@ -258,8 +275,8 @@ background:var(--a-soft);color:var(--a-deep);font-weight:600;cursor:pointer}
 .probe__tag{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;border-radius:3px;
 padding:1px 5px;background:#e6f2ea;color:#1c6b46}
 .fact__ref{display:inline-block;margin-left:4px;font-size:11px;text-decoration:none;
-background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700}
-.fact__ref:hover{background:#d5e3f2}
+background:var(--a-soft);color:var(--a-deep);border-radius:4px;padding:1px 6px;font-weight:700}
+.fact__ref:hover{background:#d6e2f7}
 .evidence{margin:18px 0 0}
 .evidence h4{padding-bottom:8px;border-bottom:1px solid var(--line)}
 .ev__list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}
@@ -267,10 +284,10 @@ background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700
 .ev__head{display:flex;gap:8px;align-items:flex-start}
 .grade{flex:none;font-size:11px;border-radius:4px;padding:2px 7px;font-weight:700}
 .grade--A{background:#e6f2ea;color:#1c6b46}
-.grade--B{background:#e9eef7;color:#2b4a7d}
-.grade--C{background:#f3f1e6;color:#6b5a1c}
+.grade--B{background:var(--a-soft);color:var(--a-deep)}
+.grade--C{background:var(--brown-soft);color:var(--brown-deep)}
 .grade--unknown{background:#f0f0f0;color:#5b5b5b}
-.ev__title{color:#0b4f8a;text-decoration:none;font-weight:600}
+.ev__title{color:var(--a-deep);text-decoration:none;font-weight:600}
 .ev__title:hover{text-decoration:underline}
 .ev p{margin:4px 0;font-size:13px}
 .ev__date{color:#374151}
@@ -281,9 +298,9 @@ background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700
 .notrec{margin:24px 0;font-size:14px}
 .plan{margin:28px 0}
 .steps{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
-.step{display:grid;grid-template-columns:80px 1fr;gap:5px 14px;border-left:3px solid var(--a);
-padding:10px 0 10px 14px;font-size:14px;background:linear-gradient(90deg,#f6faf8,transparent)}
-.step__day{font-weight:700;color:var(--a-deep)}
+.step{display:grid;grid-template-columns:80px 1fr;gap:5px 14px;border-left:3px solid var(--brown);
+padding:10px 0 10px 14px;font-size:14px;background:linear-gradient(90deg,#faf6ee,transparent)}
+.step__day{font-weight:700;color:var(--brown-deep)}
 .step__output,.step__cost{grid-column:2;font-size:13px;color:var(--muted)}
 .localized{background:#f7f9fb;border:1px solid #dde5ee;border-radius:var(--r-sm);padding:14px 16px;margin:14px 0}
 .plan__actions{display:flex;gap:10px;margin-top:14px}
@@ -411,6 +428,53 @@ border-radius:50%;background:rgba(27,31,36,.09);z-index:0}
 .home__buddy .mascot__anim,.home__buddy .mascot__still{width:52px;height:52px}
 }
 
+/* ==================== 侦察主题：图标 / 放大镜纹理 / 空状态 ==================== */
+/* 放大镜描边纹理：同心圆环，作镜头隐喻，铺在研究中页与空状态 */
+.texture-lens{
+  background-image:
+    radial-gradient(circle at 50% 44%, transparent 34px, var(--a-line) 35px, transparent 36px),
+    radial-gradient(circle at 50% 44%, transparent 58px, rgba(36,88,201,.10) 59px, transparent 60px),
+    radial-gradient(circle at 50% 44%, transparent 84px, rgba(36,88,201,.07) 85px, transparent 86px),
+    radial-gradient(circle at 50% 44%, transparent 110px, rgba(36,88,201,.05) 111px, transparent 112px);
+}
+/* 行内 SVG 图标统一尺寸，currentColor 上色 */
+.ico{display:inline-flex;width:1em;height:1em;flex:none;vertical-align:-.14em}
+.ico svg{width:100%;height:100%;display:block}
+/* 分区标题图标（来源事实 / AI 推断 / 待验证） */
+.conclusion__hd{display:flex;align-items:center;gap:7px;margin:0 0 4px}
+.conclusion__hd h4{margin:0}
+.conclusion__hd .ico{font-size:15px}
+.conclusion--facts .conclusion__hd .ico{color:var(--a)}
+.conclusion--inferences .conclusion__hd .ico{color:var(--brown)}
+.conclusion--unknowns .conclusion__hd .ico{color:var(--beige-ink)}
+/* 首页品牌放大镜 */
+.home__brand{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;
+letter-spacing:.08em;color:var(--a);text-transform:uppercase;margin-bottom:14px}
+.home__brand .ico{font-size:15px}
+/* 空状态：刘看山 + 镜头圆环 + 一句说明 + 主操作 */
+.empty{position:relative;max-width:520px;margin:40px auto;padding:44px 28px 40px;text-align:center;
+border:1px dashed var(--a-line);border-radius:var(--r-lg);background:var(--card);overflow:hidden}
+.empty__scene{position:relative;width:150px;height:150px;margin:0 auto 18px}
+.empty__lens{position:absolute;inset:0;border-radius:50%;
+background-image:
+  radial-gradient(circle at 50% 50%, transparent 36px, var(--a-line) 37px, transparent 38px),
+  radial-gradient(circle at 50% 50%, transparent 52px, rgba(36,88,201,.10) 53px, transparent 54px),
+  radial-gradient(circle at 50% 50%, transparent 66px, rgba(36,88,201,.06) 67px, transparent 68px)}
+.empty__lens-ico{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--a);font-size:30px}
+.empty__buddy{position:absolute;right:-12px;bottom:-12px;width:72px;height:72px;filter:drop-shadow(0 4px 8px rgba(27,31,36,.12))}
+.empty__buddy img{width:100%;height:100%;object-fit:contain}
+.empty__title{font-size:18px;margin:0 0 8px;letter-spacing:-.01em}
+.empty__desc{font-size:13px;color:var(--muted);margin:0 auto 20px;max-width:340px;line-height:1.7}
+.empty__actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.empty__actions button{font-size:14px;font-weight:600;padding:10px 20px;border-radius:var(--r-sm);
+border:1px solid var(--a);background:var(--a);color:#fff;box-shadow:var(--shadow-xs);cursor:pointer}
+.empty__actions button:hover{background:var(--a-deep);border-color:var(--a-deep)}
+/* 便签质感：待验证区右上角折角，像一张便签 */
+.conclusion--unknowns{position:relative}
+.conclusion--unknowns::after{content:"";position:absolute;top:0;right:0;width:0;height:0;
+border-width:0 0 14px 14px;border-style:solid;border-color:transparent transparent var(--beige-deep) transparent;
+border-bottom-left-radius:3px}
+
 </style>
 <style>.page-label{padding-top:28px;border-top:2px solid #c9d2da;margin-top:0;font-weight:600}
 section[data-file]{padding-bottom:16px}</style></head>
@@ -433,7 +497,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       
     <section class="rec" id="rec">
       <div class="rec__head">
-        <h2>建议优先验证</h2>
+        <h2 class="rec__title"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg></span>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
       </div>
       <p class="rec__country">美国</p>
@@ -545,6 +609,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">3</span>
         <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 74，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">74</span>
+        <span class="dim__calc" aria-hidden="true">= 74</span>
       </li></ul>
     </div>
       
@@ -583,17 +653,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <ul class="facts"><li>同类便携式意式咖啡机在美国主流零售平台 eBay 有面向消费者的一手商品页，页面标注了售价与国际运送方式<a class="fact__ref" href="#ev-0-0" aria-label="跳转到来源 1">[1]</a></li></ul>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>该市场是三者中公开证据最易获取的一个，适合作为首轮验证的起点</li><li>定价需要同时对比平台在售价与到手总成本，而不是只看商品标价</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>实际月销量与退货率</li><li>食品接触材料认证的具体清单与办理周期</li><li>主流平台该类目的实际广告与佣金成本</li></ul>
         </div>
@@ -713,6 +783,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">3</span>
         <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 60，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">60</span>
+        <span class="dim__calc" aria-hidden="true">= 60</span>
       </li></ul>
     </div>
       
@@ -759,17 +835,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <ul class="facts"><li>德语咖啡内容站对浓缩咖啡的制备方式有专门说明，该市场具备品类认知基础<a class="fact__ref" href="#ev-1-0" aria-label="跳转到来源 1">[1]</a></li></ul>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>在取得本地一手来源之前，不建议把该市场排在首轮验证</li><li>材质与质保说明可能是该市场转化的关键信息项</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>本地零售平台的实际在售价格区间</li><li>欧盟合规所需文件清单与办理成本</li><li>本地物流与退货的实际成本结构</li><li>本次检索未获得本地一手零售或品牌来源，以上判断均待人工验证</li></ul>
         </div>
@@ -870,6 +946,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">2</span>
         <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 54，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">54</span>
+        <span class="dim__calc" aria-hidden="true">= 54</span>
       </li></ul>
     </div>
       
@@ -916,17 +998,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <p class="muted">本次检索未获得 A/B 级一手来源，因此不列来源事实；下方证据卡为线索级内容，仅供人工核实。</p>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>本次未获得日本本地一手来源，型号竞争密集的判断来自跨境选品内容，属推断而非事实</li><li>在补齐本地价格带与品牌格局前，该市场不适合作为首轮验证对象</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>本地电商的实际价格区间与主力品牌</li><li>本地消费者对便携咖啡器具的具体使用场景偏好</li><li>日语关键词检索返回结果极少，本次未获得本地一手来源，以上判断均待人工验证</li></ul>
         </div>
@@ -1056,7 +1138,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       
     <section class="rec" id="rec">
       <div class="rec__head">
-        <h2>建议优先验证</h2>
+        <h2 class="rec__title"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg></span>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
       </div>
       <p class="rec__country">日本</p>
@@ -1168,6 +1250,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">2</span>
         <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 54，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">54</span>
+        <span class="dim__calc" aria-hidden="true">= 54</span>
       </li></ul>
     </div>
       
@@ -1206,17 +1294,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <p class="muted">本次检索未获得 A/B 级一手来源，因此不列来源事实；下方证据卡为线索级内容，仅供人工核实。</p>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>美国是三个市场中唯一出现「本地发货 + 现货代发」记录的，供应链侧最成熟</li><li>本次美国侧证据全部来自聚合站与 B2B 站，无法支撑任何可追溯的事实陈述</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>美国主流零售平台的实际在售价与销量排名</li><li>该品类外观专利的具体覆盖范围与规避成本</li><li>宠物电器的认证清单与办理周期</li></ul>
         </div>
@@ -1333,6 +1421,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">3</span>
         <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 53，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">53</span>
+        <span class="dim__calc" aria-hidden="true">= 53</span>
       </li></ul>
     </div>
       
@@ -1379,17 +1473,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <ul class="facts"><li>英文评测站对猫用饮水机做过横向对比，指出猫在沙漠环境进化而来、饮水意愿偏低，因此流动水是主要选购动机<a class="fact__ref" href="#ev-1-0" aria-label="跳转到来源 1">[1]</a></li></ul>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>德语本地检索完全跑偏（返回猫粮、保险、语法、词典），说明该品类的德语检索通道对本项目不可用</li><li>德国的高等级来源实际都是美国站点，不能当作德国本地证据使用</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>德国本地零售平台的在售型号与价格带</li><li>德国本地品牌与渠道结构</li><li>德语区对该品类的实际需求规模</li></ul>
         </div>
@@ -1512,6 +1606,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">3</span>
         <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 62，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">62</span>
+        <span class="dim__calc" aria-hidden="true">= 62</span>
       </li></ul>
     </div>
       
@@ -1550,17 +1650,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <ul class="facts"><li>日本科技媒体报道 SwitchBot 在日本开卖 homerunPET 系列智能宠物家电，产品线包含宠物饮水机<a class="fact__ref" href="#ev-2-1" aria-label="跳转到来源 2">[2]</a></li></ul>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>三个市场里只有日本同时拿到了本地媒体内容与零售商品页，本地语言检索通道最有效</li><li>日本出现租赁平台在售宠物喂食器，提示当地存在「先租后买」的消费习惯，可作为差异化切入点</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>日本本地零售平台的在售型号与价格带</li><li>PSE 认证对该品类的具体适用条件</li><li>当地主流渠道的佣金与账期</li><li>待核实：零售平台存在 Penn-Plax 塑料宠物饮水机的一手商品页，8 杯容量、带自动断电功能、含可更换滤芯</li></ul>
         </div>
@@ -1703,7 +1803,7 @@ section[data-file]{padding-bottom:16px}</style></head>
       
     <section class="rec" id="rec">
       <div class="rec__head">
-        <h2>建议优先验证</h2>
+        <h2 class="rec__title"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg></span>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
       </div>
       <p class="rec__country">美国</p>
@@ -1815,6 +1915,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">2</span>
         <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 59，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">59</span>
+        <span class="dim__calc" aria-hidden="true">= 59</span>
       </li></ul>
     </div>
       
@@ -1861,17 +1967,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <p class="muted">本次检索未获得 A/B 级一手来源，因此不列来源事实；下方证据卡为线索级内容，仅供人工核实。</p>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>美国侧三次检索全部落在聚合站与研究通稿站，说明该品类的英文检索通道已被 B2B 内容占据</li><li>市场研究通稿里的规模数字无法核实，按红线不得引用</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>美国主流零售平台的实际在售价与销量排名</li><li>该品类在美国的品牌集中度</li><li>FDA 食品接触材料的具体合规路径</li></ul>
         </div>
@@ -1994,6 +2100,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">3</span>
         <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 58，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">58</span>
+        <span class="dim__calc" aria-hidden="true">= 58</span>
       </li></ul>
     </div>
       
@@ -2040,17 +2152,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <p class="muted">本次分析未形成可直接引用的事实条目，下方证据卡中已标注 A/B 级来源，可逐条核对原文。</p>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>德语关键词 Thermosflasche 被词典站正确识别，说明检索系统懂这个词，但返回的是词典而非商品页——问题在结果排序与来源池，不在关键词</li><li>德国是保温杯品类发源地，本地供给必然存在，本次零命中说明检索通道存在结构性缺陷</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>德国本地零售平台的在售型号与价格带</li><li>德国本地品牌与渠道结构</li><li>德语区对该品类的实际需求规模</li><li>待核实：中文百科条目记载，保温杯品牌膳魔师（THERMOS）由莱因霍尔德·伯格等三人于 1904 年在德国柏林创立</li></ul>
         </div>
@@ -2167,6 +2279,12 @@ section[data-file]{padding-bottom:16px}</style></head>
         </span>
         <span class="dim__num">2</span>
         <span class="dim__calc" aria-hidden="true">2×2=4</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 56，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">56</span>
+        <span class="dim__calc" aria-hidden="true">= 56</span>
       </li></ul>
     </div>
       
@@ -2213,17 +2331,17 @@ section[data-file]{padding-bottom:16px}</style></head>
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <p class="muted">本次检索未获得 A/B 级一手来源，因此不列来源事实；下方证据卡为线索级内容，仅供人工核实。</p>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>日语检索返回了南非 makro.co.za 与美国 woot.com，说明检索系统对「日本」这一市场限定几乎没有生效</li><li>日本是保温杯消费与制造强国，本次零本地命中进一步印证通道问题而非品类问题</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>日本本地零售平台的在售型号与价格带</li><li>三大本地品牌的价格带与产品线布局</li><li>当地主流渠道的佣金与账期</li><li>待核实：B2B 批发平台列出了真空保温瓶的具体规格（约 96×89×147mm、容量 0.35L）与约 10 天的交期</li></ul>
         </div>

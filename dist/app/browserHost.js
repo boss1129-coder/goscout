@@ -131,6 +131,52 @@ export function createBrowserHost(root) {
             if (el)
                 el.innerHTML = html;
         },
+        /**
+         * 研究中页局部更新：只改进度条 / 步骤文案 / 阶段高亮 / 当前检索，
+         * 不重建整页，避免每次轮询都换掉 <img> 让刘看山动图反复重播。
+         * 结构对不上（例如还没渲染研究中页）返回 false，由调用方回退整页渲染。
+         */
+        patchProgress(status, detail) {
+            const fill = root.querySelector('.rs__fill');
+            const bar = root.querySelector('.rs__bar');
+            const stages = root.querySelectorAll('.stage');
+            if (!fill || !bar || !stages.length)
+                return false;
+            const total = status.total_steps || 6;
+            const step = Math.max(1, Math.min(status.step || 1, total));
+            const pct = Math.round((step / total) * 100);
+            bar.setAttribute('aria-valuenow', String(step));
+            fill.style.width = `${pct}%`;
+            const meta = root.querySelector('.rs__meta');
+            if (meta)
+                meta.textContent = `第 ${step} / ${total} 步`;
+            const order = [
+                'product_parsed',
+                'markets_selected',
+                'searching',
+                'evidence_ready',
+                'compared',
+                'done',
+            ];
+            const doneIdx = order.indexOf(status.stage);
+            stages.forEach((el, i) => {
+                const st = i < doneIdx ? 'done' : i === doneIdx ? 'active' : 'todo';
+                const node = el;
+                node.className = `stage stage--${st}`;
+                node.dataset.state = st;
+            });
+            const q = root.querySelector('.rs__query');
+            const hasDetail = Boolean(detail.trim());
+            if (hasDetail) {
+                if (!q)
+                    return false; // 需要新建检索行 → 交给整页渲染
+                q.textContent = `当前检索：${detail.trim()}`;
+            }
+            else if (q) {
+                q.remove();
+            }
+            return true;
+        },
         apiUrl(path) {
             // 网关要求同源接口也带 sharecode；从当前页面 URL 继承，避免硬编码。
             const sc = new URLSearchParams(location.search).get('sharecode');

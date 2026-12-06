@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2458c9">
 <title>GoScout · 现场检索</title>
 <style>
-  :root{--ink:#141a20;--muted:#667085;--line:#e4e8ec;--bg:#f7f8f7;--card:#fff;
-  --a:#0f6b4f;--a-deep:#0a4d39;--a-soft:#e8f3ee;--a-line:#cfe4da;--warn:#8a3b12;--warn-soft:#fdf0e8}
+  :root{--ink:#1b2333;--muted:#667085;--line:#e5e9f0;--bg:#f6f8fc;--card:#fff;
+  --a:#2458c9;--a-deep:#1b3f94;--a-soft:#e9effb;--a-line:#c9d8f3;--warn:#8a3b12;--warn-soft:#fdf0e8}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
   font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
   h1{font-size:28px;margin:0 0 8px;letter-spacing:-.02em}
   h3{font-size:17px;margin:0}
-  a{color:#0b4f8a}
+  a{color:var(--a-deep)}
   .wrap{max-width:900px;margin:0 auto;padding:40px 24px 64px}
   .lead{color:var(--muted);margin:0 0 6px}
   .lead-sm{font-size:13px;color:var(--muted);margin:0 0 24px}
   .notice{background:var(--a-soft);border:1px solid var(--a-line);border-radius:12px;
-  padding:14px 16px;font-size:13px;color:#1a4d3c;margin:0 0 24px;line-height:1.7}
+  padding:14px 16px;font-size:13px;color:var(--a-deep);margin:0 0 24px;line-height:1.7}
   .notice strong{display:block;margin-bottom:6px}
   .bar{display:flex;gap:10px;margin:0 0 8px;flex-wrap:wrap}
   .bar input{flex:1;min-width:220px;font:inherit;padding:11px 14px;border:1px solid #d0d5dd;
@@ -41,8 +42,8 @@
   .item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
   .item__head{display:flex;gap:8px;align-items:flex-start}
   .grade{flex:none;font-size:11px;border-radius:4px;padding:2px 7px;font-weight:700;
-  background:#e9eef7;color:#2b4a7d}
-  .item__title{color:#0b4f8a;text-decoration:none;font-weight:600}
+  background:var(--a-soft);color:var(--a-deep)}
+  .item__title{color:var(--a-deep);text-decoration:none;font-weight:600}
   .item__title:hover{text-decoration:underline}
   .item p{margin:5px 0;font-size:13px}
   .item__meta{font-size:12px;color:var(--muted)}
@@ -133,7 +134,7 @@ async function run(query) {
     $('list').innerHTML = body.items.map((it) => `
       <li class="item">
         <div class="item__head">
-          <span class="grade">权威度 ${esc(it.authority)}</span>
+          <span class="grade">权威度 ${esc(it.authority ?? '未知')}</span>
           <a class="item__title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
         </div>
         <p class="item__meta">来源站点：${esc(it.site)}${it.date ? '　采集日期：' + esc(it.date) : '　日期未知'}</p>

@@ -3,8 +3,11 @@
 <title>GoScout 五页预览</title><style>
 /* ==================== 设计变量 ==================== */
 :root{
-  --ink:#141a20;--muted:#667085;--faint:#98a2b3;--line:#e4e8ec;--bg:#f7f8f7;--card:#fff;
-  --a:#0f6b4f;--a-deep:#0a4d39;--a-soft:#e8f3ee;--a-line:#cfe4da;
+  /* 刘看山侦察行动：白底为主 + 蓝（主交互/可靠）+ 侦探棕（案卷/强调）+ 便签米色（待验证/注记） */
+  --ink:#1b2333;--muted:#667085;--faint:#98a2b3;--line:#e5e9f0;--bg:#f6f8fc;--card:#fff;--paper:#fff;
+  --a:#2458c9;--a-deep:#1b3f94;--a-soft:#e9effb;--a-line:#c9d8f3;
+  --brown:#7a5a3a;--brown-deep:#5a3f24;--brown-soft:#f5ecdf;--brown-line:#e3d2bb;
+  --beige:#fdf6e3;--beige-deep:#f2e3bf;--beige-ink:#6b5a1c;
   --snap:#8a5a00;--snap-soft:#fdf3e0;--mock:#7a3d9c;--mock-soft:#f3ebfa;
   --warn:#8a3b12;--warn-soft:#fdf0e8;
   --shadow-xs:0 1px 2px rgba(16,24,40,.05);
@@ -13,6 +16,8 @@
   --r-sm:8px;--r:12px;--r-lg:16px;
 }
 *{box-sizing:border-box}
+/* hidden 属性必须压过组件自己的 display:flex/grid（否则上传预览的隐藏态会露出来显示裂图） */
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);
 font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -21,7 +26,7 @@ h1{font-size:24px;margin:18px 0 6px;letter-spacing:-.01em}
 h2{font-size:18px;margin:0 0 8px;letter-spacing:-.01em}
 h3{font-size:17px;margin:0}
 h4{font-size:14px;margin:0 0 6px;letter-spacing:.02em}
-a{color:#0b4f8a}
+a{color:var(--a-deep)}
 .muted{color:var(--muted)}
 .label{font-weight:600}
 .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
@@ -42,7 +47,6 @@ color:var(--a-deep);font-size:11px;font-weight:600}
 .home__buddy img{display:block;width:72px;height:72px;object-fit:contain;image-rendering:auto}
 .home__brand{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;
 letter-spacing:.08em;color:var(--a);text-transform:uppercase;margin-bottom:14px}
-.home__brand::before{content:"";width:20px;height:2px;background:var(--a);border-radius:2px}
 .home__head h1{font-size:36px;line-height:1.2;margin:0 0 12px;font-weight:750;letter-spacing:-.025em}
 .home__lead{font-size:16px;color:#374151;margin:0 0 8px;max-width:660px}
 .home__sub{font-size:13px;color:var(--muted);margin:0;max-width:660px}
@@ -65,6 +69,18 @@ box-shadow:0 0 0 3px var(--a-soft)}
 .field--notice{background:#f8faf9;border:1px dashed var(--line);border-radius:var(--r-sm);padding:10px 12px;margin-top:-4px}
 .field--notice label{color:var(--muted)}
 .field--notice .field__note{margin:0}
+
+/* 识图上传区（12/05 后端组员 B 提交，合并进主线；12/05 晚简化为单入口） */
+.field--upload{background:#f8faf9;border:1px dashed var(--line);border-radius:var(--r-sm);padding:12px;margin-top:-4px}
+.field--upload input[type=file]{font-size:13px;width:100%;padding:6px 0}
+.upload__status{font-size:12px;margin-top:8px;color:var(--muted);min-height:16px}
+.upload__status--reading{color:var(--a)}
+.upload__status--done{color:#2f7d5c;font-weight:600}
+.upload__status--error{color:var(--warn);font-weight:600}
+.upload__preview{display:flex;gap:12px;align-items:flex-start;margin-top:10px}
+.upload__preview img{max-width:132px;max-height:132px;border-radius:var(--r-sm);border:1px solid var(--line);object-fit:cover}
+.upload__result{font-size:12px;color:var(--muted);line-height:1.7;flex:1}
+
 .field__err{font-size:12px;color:var(--warn);margin:5px 0 0;font-weight:600}
 .field__count{float:right;font-size:11px;color:var(--faint);font-weight:400;font-variant-numeric:tabular-nums}
 .home__actions{display:flex;gap:10px;margin:6px 0 14px;align-items:center}
@@ -91,14 +107,21 @@ padding:14px 16px;box-shadow:var(--shadow-xs)}
 .case-strip__bar{height:5px;background:#eef1f4;border-radius:99px;margin:10px 0 6px;overflow:hidden}
 .case-strip__bar i{display:block;height:100%;background:var(--a);border-radius:99px}
 .case-strip__score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.home__live-link{margin:12px 0 0;padding:10px 14px;background:#eef6f2;border:1px solid var(--a-line);
-border-radius:var(--r-sm);font-size:13px;color:#1a4d3c}
+.home__live-link{margin:12px 0 0;padding:10px 14px;background:var(--a-soft);border:1px solid var(--a-line);
+border-radius:var(--r-sm);font-size:13px;color:var(--a-deep)}
 .home__live-link a{font-weight:700}
 .home__live-sub{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
 .home__live-sub a{font-weight:500;color:var(--muted)}
 
 /* ==================== B 研究中 ==================== */
-.rs{max-width:720px;margin:0 auto;padding:44px 24px 64px}
+.rs{max-width:720px;margin:0 auto;padding:44px 24px 64px;position:relative}
+/* 研究中页顶部一圈淡淡的镜头圆环，呼应「侦察」主题，纯装饰 */
+.rs::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);
+width:250px;height:250px;pointer-events:none;border-radius:50%;
+background-image:
+  radial-gradient(circle at 50% 50%, transparent 42px, rgba(36,88,201,.07) 43px, transparent 44px),
+  radial-gradient(circle at 50% 50%, transparent 74px, rgba(36,88,201,.05) 75px, transparent 76px),
+  radial-gradient(circle at 50% 50%, transparent 106px, rgba(36,88,201,.04) 107px, transparent 108px)}
 .rs__head-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .rs__buddy{flex:none;width:64px;height:64px;background:var(--a-soft);border-radius:var(--r);
 display:flex;align-items:center;justify-content:center}
@@ -119,8 +142,9 @@ box-shadow:0 0 0 0 transparent;transition:all .25s}
 .stage--done .stage__dot{background:#9fb8ac}
 .stage--active{color:var(--a-deep);font-weight:700;background:var(--a-soft)}
 .stage--active .stage__dot{background:var(--a);box-shadow:0 0 0 4px rgba(15,107,79,.15)}
-.rs__query{margin:18px 0 0;font-size:12px;color:var(--muted);background:#f0f3f5;
-border-radius:var(--r-sm);padding:9px 12px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.rs__query{margin:18px 0 0;font-size:12px;color:var(--beige-ink);background:var(--beige);
+border:1px solid var(--beige-deep);border-radius:var(--r-sm);padding:9px 12px;
+font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
 .rs__query::before{content:"检索中 · ";color:var(--a);font-weight:700;font-family:inherit}
 
 /* ==================== 失败态 ==================== */
@@ -152,9 +176,11 @@ padding:10px 14px;margin:0 -20px 20px;font-size:13px;border-bottom:1px solid var
 .report__head{padding:24px 0 8px}
 .report__head h1{font-size:30px;margin:0 0 6px;letter-spacing:-.025em}
 .report__head p{margin:2px 0}
-.rec{background:linear-gradient(135deg,#e8f3ee,#f3f9f6);border:1px solid var(--a-line);
+.rec{background:linear-gradient(135deg,#eef3fc,#f7faff);border:1px solid var(--a-line);
 border-radius:var(--r);padding:18px 20px;margin:20px 0;box-shadow:var(--shadow-xs)}
 .rec__head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rec__title{display:flex;align-items:center;gap:8px}
+.rec__title .ico{color:var(--a);font-size:18px}
 .rec__buddy{flex:none;width:48px;height:48px;opacity:.95;
 background:url('assets/kanshan-idle.gif') center/contain no-repeat}
 .rec__country{font-size:24px;font-weight:750;color:var(--a-deep);margin:0 0 6px}
@@ -187,11 +213,14 @@ background:#f0f3f5;border-radius:6px;padding:6px 10px;color:#344054;margin:8px 0
 .dim__num{text-align:right;font-variant-numeric:tabular-nums;color:#475467;font-weight:600}
 .dim__calc{text-align:right;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
 font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.dim--total{border-top:1px dashed var(--line);padding-top:9px;margin-top:3px}
+.dim__label--total{font-weight:700;color:var(--ink)}
+.dim__num--total{font-weight:800;color:var(--a-deep)}
 .conclusions{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
 .conclusion{border-radius:var(--r-sm);padding:13px 15px;font-size:14px;border:1px solid var(--line)}
-.conclusion--facts{background:#f7f9fb;border-color:#dde5ee;border-left:3px solid #4b7fa8}
-.conclusion--inferences{background:#fbf8f2;border-color:#ece0ca;border-left:3px solid #b58b45}
-.conclusion--unknowns{background:#fbf6f7;border-color:#eed6d9;border-left:3px solid #b96b73}
+.conclusion--facts{background:#f7f9fc;border-color:#d7e2f2;border-left:3px solid var(--a)}
+.conclusion--inferences{background:#faf6ee;border-color:#e9dfca;border-left:3px solid var(--brown)}
+.conclusion--unknowns{background:var(--beige);border-color:#ecdfc0;border-left:3px solid #c9a94d}
 .conclusion__note{font-size:12px;color:var(--muted);margin:0 0 8px}
 .conclusion ul{margin:0;padding-left:18px}
 .conclusion li{margin-bottom:5px}
@@ -212,9 +241,42 @@ border-radius:6px;padding:7px 10px;border:1px solid #f0d8c8}
 .cov__note{margin:8px 0 0;font-size:13px;color:#374151}
 .cov__disclaimer{margin:8px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
 .cov__hint{margin:6px 0 0;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cov__ok{margin:10px 0 0;font-size:12px;color:#1c6b46;background:#e6f2ea;border:1px solid #c9e4d5;
+border-radius:6px;padding:7px 10px;line-height:1.5}
+.cov__guide{margin:10px 0 0;border:1px solid var(--a-line);border-radius:var(--r-sm);
+background:var(--a-soft);padding:0 12px 10px}
+.cov__guide>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--a-deep);
+padding:9px 0;list-style:none}
+.cov__guide>summary::-webkit-details-marker{display:none}
+.cov__guide>summary::before{content:'▸  ';font-weight:700}
+.cov__guide[open]>summary::before{content:'▾  '}
+.cov__guide-note,.cov__guide-disclaimer{margin:0 0 8px;font-size:12px;line-height:1.65;color:#374151}
+.cov__guide-disclaimer{color:var(--warn);font-weight:600}
+.cov__guide-label{margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--a-deep)}
+.cov__entries,.cov__steps{margin:0;padding-left:18px;font-size:12px;line-height:1.75;color:#374151}
+.cov__probe{margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--line)}
+.cov__probe-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cov__probe-head strong{font-size:13px;color:#344054}
+.cov__probe-btn{font-size:12px;padding:6px 12px;border-radius:var(--r-sm);border:1px solid var(--a-line);
+background:var(--a-soft);color:var(--a-deep);font-weight:600;cursor:pointer}
+.cov__probe-btn:hover{background:#dce8f6}
+.cov__probe-btn[disabled]{opacity:.6;cursor:default}
+.cov__probe-note{margin:6px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
+.cov__probe-slot:empty{display:none}
+.cov__probe-slot{margin:10px 0 0;font-size:12px}
+.probe__state{margin:0;padding:8px 10px;border-radius:6px;background:#f6f7f9;color:#475467}
+.probe__ok{margin:0 0 8px;color:#1c6b46;font-weight:600}
+.probe__meta{margin:0 0 6px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.probe__list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.probe__item{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fdfdfc}
+.probe__item a{color:var(--a-deep);font-weight:600;text-decoration:none;word-break:break-all}
+.probe__item a:hover{text-decoration:underline}
+.probe__site{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
+.probe__tag{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;border-radius:3px;
+padding:1px 5px;background:#e6f2ea;color:#1c6b46}
 .fact__ref{display:inline-block;margin-left:4px;font-size:11px;text-decoration:none;
-background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700}
-.fact__ref:hover{background:#d5e3f2}
+background:var(--a-soft);color:var(--a-deep);border-radius:4px;padding:1px 6px;font-weight:700}
+.fact__ref:hover{background:#d6e2f7}
 .evidence{margin:18px 0 0}
 .evidence h4{padding-bottom:8px;border-bottom:1px solid var(--line)}
 .ev__list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}
@@ -222,10 +284,10 @@ background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700
 .ev__head{display:flex;gap:8px;align-items:flex-start}
 .grade{flex:none;font-size:11px;border-radius:4px;padding:2px 7px;font-weight:700}
 .grade--A{background:#e6f2ea;color:#1c6b46}
-.grade--B{background:#e9eef7;color:#2b4a7d}
-.grade--C{background:#f3f1e6;color:#6b5a1c}
+.grade--B{background:var(--a-soft);color:var(--a-deep)}
+.grade--C{background:var(--brown-soft);color:var(--brown-deep)}
 .grade--unknown{background:#f0f0f0;color:#5b5b5b}
-.ev__title{color:#0b4f8a;text-decoration:none;font-weight:600}
+.ev__title{color:var(--a-deep);text-decoration:none;font-weight:600}
 .ev__title:hover{text-decoration:underline}
 .ev p{margin:4px 0;font-size:13px}
 .ev__date{color:#374151}
@@ -236,9 +298,9 @@ background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700
 .notrec{margin:24px 0;font-size:14px}
 .plan{margin:28px 0}
 .steps{list-style:none;padding:0;margin:10px 0;display:grid;gap:10px}
-.step{display:grid;grid-template-columns:80px 1fr;gap:5px 14px;border-left:3px solid var(--a);
-padding:10px 0 10px 14px;font-size:14px;background:linear-gradient(90deg,#f6faf8,transparent)}
-.step__day{font-weight:700;color:var(--a-deep)}
+.step{display:grid;grid-template-columns:80px 1fr;gap:5px 14px;border-left:3px solid var(--brown);
+padding:10px 0 10px 14px;font-size:14px;background:linear-gradient(90deg,#faf6ee,transparent)}
+.step__day{font-weight:700;color:var(--brown-deep)}
 .step__output,.step__cost{grid-column:2;font-size:13px;color:var(--muted)}
 .localized{background:#f7f9fb;border:1px solid #dde5ee;border-radius:var(--r-sm);padding:14px 16px;margin:14px 0}
 .plan__actions{display:flex;gap:10px;margin-top:14px}
@@ -284,9 +346,31 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .conclusions{grid-template-columns:1fr}
 }
 @media print{
+  /* 报告页打印 / 另存为 PDF 的专用样式 */
   .badge{position:static}
   .home,.rs,.failed,.planpage,.report{box-shadow:none}
   .case-strip__item,.market,.viz,.cov{break-inside:avoid}
+
+  /* 不打印交互元素 */
+  .report__tools,.report__nav,.plan__actions,.cov__probe-btn,
+  .home__modes,.home__actions,.btn--ghost,button{display:none!important}
+
+  /* 隐藏首页与研究中的壳，只留报告正文 */
+  .home,.rs,.failed{display:none!important}
+
+  /* 证据默认折叠，打印时全部展开，避免 PDF 里只有 2 条 */
+  .ev--extra{display:block!important}
+  .ev__more{display:none!important}
+
+  body{background:#fff}
+  .report{margin:0;padding:0;max-width:none}
+  a{color:#1b1f24;text-decoration:none}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:9px;color:#667085}
+
+  /* 保留事实/推断/待验证三区边线，灰度打印仍可辨 */
+  .fact,.infer,.todo{border-left-width:2px!important}
+
+  @page{margin:14mm 12mm}
 }
 /* 页内导航：横向可滚，长报告也能一步跳到目标章节 */
 .report__nav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding:8px 2px;
@@ -311,6 +395,86 @@ padding:8px 12px;list-style:none}
 .ev__more>summary:hover{background:#dff0e8}
 .ev__more .ev__list{margin-top:10px}
 
+/* ---------- 刘看山形象（来自前端组员 C 的形象层 v2） ----------
+   角色是浅灰白配黑描边，直接压在白卡上脚下会"浮"，
+   所以用一道淡投影当地面；装饰层不进无障碍树（渲染处已 aria-hidden）。
+   动图约 1MB，静帧约 20KB；prefers-reduced-motion 下回落同角色静帧。 */
+.mascot{position:relative;flex:none;line-height:0;align-self:flex-end}
+.mascot img{display:block;width:100%;height:auto;position:relative;z-index:1}
+.mascot::after{content:"";position:absolute;left:14%;right:14%;bottom:3%;height:7px;
+border-radius:50%;background:rgba(27,31,36,.09);z-index:0}
+.mascot--sm{width:72px}
+.mascot--md{width:132px}
+.mascot--lg{width:176px}
+/* 选择器都带两个类名：要盖住上面的 .mascot img，光靠单类名权重不够 */
+.mascot .mascot__still{display:none}
+.mascot--static .mascot__still{display:block}
+@media (prefers-reduced-motion:reduce){
+.mascot .mascot__anim{display:none}
+.mascot .mascot__still{display:block}
+}
+/* 窄屏收窄形象，给正文让位 */
+@media (max-width:600px){
+.mascot--lg{width:96px}
+.mascot--md{width:88px}
+.mascot--sm{width:56px}
+}
+/* 主线容器适配：三个 buddy 容器各有限定尺寸，形象层跟随容器而非档位 */
+.home__buddy .mascot,.rs__buddy .mascot,.failed__buddy .mascot{width:100%}
+.home__buddy .mascot__anim,.home__buddy .mascot__still{width:72px;height:72px;object-fit:contain}
+.rs__buddy .mascot__anim,.rs__buddy .mascot__still{width:64px;height:64px;object-fit:contain}
+.failed__buddy .mascot__anim,.failed__buddy .mascot__still{width:72px;height:72px;object-fit:contain}
+@media (max-width:600px){
+.home__buddy .mascot__anim,.home__buddy .mascot__still{width:52px;height:52px}
+}
+
+/* ==================== 侦察主题：图标 / 放大镜纹理 / 空状态 ==================== */
+/* 放大镜描边纹理：同心圆环，作镜头隐喻，铺在研究中页与空状态 */
+.texture-lens{
+  background-image:
+    radial-gradient(circle at 50% 44%, transparent 34px, var(--a-line) 35px, transparent 36px),
+    radial-gradient(circle at 50% 44%, transparent 58px, rgba(36,88,201,.10) 59px, transparent 60px),
+    radial-gradient(circle at 50% 44%, transparent 84px, rgba(36,88,201,.07) 85px, transparent 86px),
+    radial-gradient(circle at 50% 44%, transparent 110px, rgba(36,88,201,.05) 111px, transparent 112px);
+}
+/* 行内 SVG 图标统一尺寸，currentColor 上色 */
+.ico{display:inline-flex;width:1em;height:1em;flex:none;vertical-align:-.14em}
+.ico svg{width:100%;height:100%;display:block}
+/* 分区标题图标（来源事实 / AI 推断 / 待验证） */
+.conclusion__hd{display:flex;align-items:center;gap:7px;margin:0 0 4px}
+.conclusion__hd h4{margin:0}
+.conclusion__hd .ico{font-size:15px}
+.conclusion--facts .conclusion__hd .ico{color:var(--a)}
+.conclusion--inferences .conclusion__hd .ico{color:var(--brown)}
+.conclusion--unknowns .conclusion__hd .ico{color:var(--beige-ink)}
+/* 首页品牌放大镜 */
+.home__brand{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;
+letter-spacing:.08em;color:var(--a);text-transform:uppercase;margin-bottom:14px}
+.home__brand .ico{font-size:15px}
+/* 空状态：刘看山 + 镜头圆环 + 一句说明 + 主操作 */
+.empty{position:relative;max-width:520px;margin:40px auto;padding:44px 28px 40px;text-align:center;
+border:1px dashed var(--a-line);border-radius:var(--r-lg);background:var(--card);overflow:hidden}
+.empty__scene{position:relative;width:150px;height:150px;margin:0 auto 18px}
+.empty__lens{position:absolute;inset:0;border-radius:50%;
+background-image:
+  radial-gradient(circle at 50% 50%, transparent 36px, var(--a-line) 37px, transparent 38px),
+  radial-gradient(circle at 50% 50%, transparent 52px, rgba(36,88,201,.10) 53px, transparent 54px),
+  radial-gradient(circle at 50% 50%, transparent 66px, rgba(36,88,201,.06) 67px, transparent 68px)}
+.empty__lens-ico{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--a);font-size:30px}
+.empty__buddy{position:absolute;right:-12px;bottom:-12px;width:72px;height:72px;filter:drop-shadow(0 4px 8px rgba(27,31,36,.12))}
+.empty__buddy img{width:100%;height:100%;object-fit:contain}
+.empty__title{font-size:18px;margin:0 0 8px;letter-spacing:-.01em}
+.empty__desc{font-size:13px;color:var(--muted);margin:0 auto 20px;max-width:340px;line-height:1.7}
+.empty__actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.empty__actions button{font-size:14px;font-weight:600;padding:10px 20px;border-radius:var(--r-sm);
+border:1px solid var(--a);background:var(--a);color:#fff;box-shadow:var(--shadow-xs);cursor:pointer}
+.empty__actions button:hover{background:var(--a-deep);border-color:var(--a-deep)}
+/* 便签质感：待验证区右上角折角，像一张便签 */
+.conclusion--unknowns{position:relative}
+.conclusion--unknowns::after{content:"";position:absolute;top:0;right:0;width:0;height:0;
+border-width:0 0 14px 14px;border-style:solid;border-color:transparent transparent var(--beige-deep) transparent;
+border-bottom-left-radius:3px}
+
 </style>
 <style>
 /* 仅预览页特有：分隔线与标签。页面壳样式已并入共享 CSS，禁止在此重复定义。 */
@@ -325,13 +489,16 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <header class="home__head">
         <div class="home__head-row">
           <div class="home__head-text">
-            <div class="home__brand">AI × 出海 · 市场侦察</div>
+            <div class="home__brand"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg></span>AI × 出海 · 市场侦察</div>
             <h1>GoScout · AI 出海市场侦察兵</h1>
             <p class="home__lead">输入一个产品，AI 去找公开证据，告诉你第一站该试哪个海外市场。</p>
             <p class="home__sub">不替你保证出海成功，只让第一次市场筛选更快、更透明、更有依据。</p>
           </div>
           <div class="home__buddy" aria-hidden="true">
-            <img src="assets/kanshan-wave.gif" alt="" width="72" height="72" />
+            <span class="mascot mascot--sm" data-mascot="greet" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-greet.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-greet-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
             <span>你的出海侦察搭档</span>
           </div>
         </div>
@@ -372,9 +539,15 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         
         
       </div>
-          <div class="field field--full field--notice">
-            <label>产品图片（选填）</label>
-            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；上传的图片不会公开。</p>
+          <div class="field field--full field--upload" data-upload-zone>
+            <label for="f-image">可选：上传图片辅助识别</label>
+            <input id="f-image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-action="pick-image" />
+            <p class="field__note">上传宣传图或详情页截图，识别后只预填空字段，已填内容不会被覆盖；图片只发给识别服务，不保存、不公开。未配置识图服务时可继续手填。</p>
+            <div class="upload__status" data-upload-status aria-live="polite"></div>
+            <div class="upload__preview" data-upload-preview hidden>
+              <img alt="产品图预览" data-preview-img />
+              <div class="upload__result" data-upload-result></div>
+            </div>
           </div>
         </div>
 
@@ -387,32 +560,9 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
 
       <div class="home__trust"><span>每条结论可点回原文</span><span>事实 / 推断 / 待验证分区</span><span>证据不足如实标注</span></div>
 
-      <section class="home__cases">
-        <h3>三个已跑通的真实案例（分数取自已验证结果，非新采集数据）</h3>
-        <div class="case-strip">
-      <div class="case-strip__item">
-        <p class="case-strip__name">便携式咖啡器具</p>
-        <p class="case-strip__meta">旅行便携、无需插电</p>
-        <div class="case-strip__bar"><i style="width:74%"></i></div>
-        <p class="case-strip__score">美国 · 优先验证匹配分 74</p>
-      </div>
-      <div class="case-strip__item">
-        <p class="case-strip__name">不锈钢真空保温杯</p>
-        <p class="case-strip__meta">真空隔热、日常通勤</p>
-        <div class="case-strip__bar"><i style="width:59%"></i></div>
-        <p class="case-strip__score">美国 · 优先验证匹配分 59</p>
-      </div>
-      <div class="case-strip__item">
-        <p class="case-strip__name">宠物自动循环饮水机</p>
-        <p class="case-strip__meta">自动循环、静音设计</p>
-        <div class="case-strip__bar"><i style="width:62%"></i></div>
-        <p class="case-strip__score">日本 · 优先验证匹配分 62</p>
-      </div></div>
-        <p class="hint">分数仅用于候选市场排序，不代表市场表现；完整证据见<a href="preview/real.html" target="_blank" rel="noopener noreferrer">真实案例报告</a>。</p>
-        <p class="home__live-link">想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a>
-          <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
-        </p>
-      </section>
+      <p class="home__live-link">想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a>
+        <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
+      </p>
     </main>
   </section>
   <section data-page="home-error">
@@ -422,13 +572,16 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <header class="home__head">
         <div class="home__head-row">
           <div class="home__head-text">
-            <div class="home__brand">AI × 出海 · 市场侦察</div>
+            <div class="home__brand"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg></span>AI × 出海 · 市场侦察</div>
             <h1>GoScout · AI 出海市场侦察兵</h1>
             <p class="home__lead">输入一个产品，AI 去找公开证据，告诉你第一站该试哪个海外市场。</p>
             <p class="home__sub">不替你保证出海成功，只让第一次市场筛选更快、更透明、更有依据。</p>
           </div>
           <div class="home__buddy" aria-hidden="true">
-            <img src="assets/kanshan-wave.gif" alt="" width="72" height="72" />
+            <span class="mascot mascot--sm" data-mascot="greet" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-greet.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-greet-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
             <span>你的出海侦察搭档</span>
           </div>
         </div>
@@ -469,9 +622,15 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         
         
       </div>
-          <div class="field field--full field--notice">
-            <label>产品图片（选填）</label>
-            <p class="field__note">演示版暂不接收图片上传，仅凭文字识别品类；上传的图片不会公开。</p>
+          <div class="field field--full field--upload" data-upload-zone>
+            <label for="f-image">可选：上传图片辅助识别</label>
+            <input id="f-image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-action="pick-image" />
+            <p class="field__note">上传宣传图或详情页截图，识别后只预填空字段，已填内容不会被覆盖；图片只发给识别服务，不保存、不公开。未配置识图服务时可继续手填。</p>
+            <div class="upload__status" data-upload-status aria-live="polite"></div>
+            <div class="upload__preview" data-upload-preview hidden>
+              <img alt="产品图预览" data-preview-img />
+              <div class="upload__result" data-upload-result></div>
+            </div>
           </div>
         </div>
 
@@ -484,32 +643,9 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
 
       <div class="home__trust"><span>每条结论可点回原文</span><span>事实 / 推断 / 待验证分区</span><span>证据不足如实标注</span></div>
 
-      <section class="home__cases">
-        <h3>三个已跑通的真实案例（分数取自已验证结果，非新采集数据）</h3>
-        <div class="case-strip">
-      <div class="case-strip__item">
-        <p class="case-strip__name">便携式咖啡器具</p>
-        <p class="case-strip__meta">旅行便携、无需插电</p>
-        <div class="case-strip__bar"><i style="width:74%"></i></div>
-        <p class="case-strip__score">美国 · 优先验证匹配分 74</p>
-      </div>
-      <div class="case-strip__item">
-        <p class="case-strip__name">不锈钢真空保温杯</p>
-        <p class="case-strip__meta">真空隔热、日常通勤</p>
-        <div class="case-strip__bar"><i style="width:59%"></i></div>
-        <p class="case-strip__score">美国 · 优先验证匹配分 59</p>
-      </div>
-      <div class="case-strip__item">
-        <p class="case-strip__name">宠物自动循环饮水机</p>
-        <p class="case-strip__meta">自动循环、静音设计</p>
-        <div class="case-strip__bar"><i style="width:62%"></i></div>
-        <p class="case-strip__score">日本 · 优先验证匹配分 62</p>
-      </div></div>
-        <p class="hint">分数仅用于候选市场排序，不代表市场表现；完整证据见<a href="preview/real.html" target="_blank" rel="noopener noreferrer">真实案例报告</a>。</p>
-        <p class="home__live-link">想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a>
-          <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
-        </p>
-      </section>
+      <p class="home__live-link">想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a>
+        <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
+      </p>
     </main>
   </section>
   <section data-page="running-product_parsed">
@@ -522,7 +658,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
           <p class="muted">检索真实公开资料需要一点时间，请勿刷新页面。</p>
         </div>
         <div class="rs__buddy" aria-hidden="true">
-          <img src="assets/kanshan-working.gif" alt="" width="64" height="64" />
+          <span class="mascot mascot--sm" data-mascot="sway" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-sway.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-sway-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
         </div>
       </div>
 
@@ -530,7 +669,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
            aria-valuemin="1" aria-valuemax="6">
         <div class="rs__fill" style="width:17%"></div>
       </div>
-      <p class="rs__meta muted">第 1 / 6 步</p>
+      <p class="rs__meta muted" aria-live="polite" aria-atomic="true">第 1 / 6 步</p>
 
       <ol class="rs__stages"><li class="stage stage--active" data-stage="product_parsed" data-state="active">
       <span class="stage__dot" aria-hidden="true"></span>
@@ -564,7 +703,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
           <p class="muted">检索真实公开资料需要一点时间，请勿刷新页面。</p>
         </div>
         <div class="rs__buddy" aria-hidden="true">
-          <img src="assets/kanshan-working.gif" alt="" width="64" height="64" />
+          <span class="mascot mascot--sm" data-mascot="sway" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-sway.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-sway-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
         </div>
       </div>
 
@@ -572,7 +714,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
            aria-valuemin="1" aria-valuemax="6">
         <div class="rs__fill" style="width:33%"></div>
       </div>
-      <p class="rs__meta muted">第 2 / 6 步</p>
+      <p class="rs__meta muted" aria-live="polite" aria-atomic="true">第 2 / 6 步</p>
 
       <ol class="rs__stages"><li class="stage stage--done" data-stage="product_parsed" data-state="done">
       <span class="stage__dot" aria-hidden="true"></span>
@@ -606,7 +748,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
           <p class="muted">检索真实公开资料需要一点时间，请勿刷新页面。</p>
         </div>
         <div class="rs__buddy" aria-hidden="true">
-          <img src="assets/kanshan-working.gif" alt="" width="64" height="64" />
+          <span class="mascot mascot--sm" data-mascot="computer" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-computer.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-computer-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
         </div>
       </div>
 
@@ -614,7 +759,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
            aria-valuemin="1" aria-valuemax="6">
         <div class="rs__fill" style="width:50%"></div>
       </div>
-      <p class="rs__meta muted">第 3 / 6 步</p>
+      <p class="rs__meta muted" aria-live="polite" aria-atomic="true">第 3 / 6 步</p>
 
       <ol class="rs__stages"><li class="stage stage--done" data-stage="product_parsed" data-state="done">
       <span class="stage__dot" aria-hidden="true"></span>
@@ -648,7 +793,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
           <p class="muted">检索真实公开资料需要一点时间，请勿刷新页面。</p>
         </div>
         <div class="rs__buddy" aria-hidden="true">
-          <img src="assets/kanshan-working.gif" alt="" width="64" height="64" />
+          <span class="mascot mascot--sm" data-mascot="computer" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-computer.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-computer-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
         </div>
       </div>
 
@@ -656,7 +804,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
            aria-valuemin="1" aria-valuemax="6">
         <div class="rs__fill" style="width:67%"></div>
       </div>
-      <p class="rs__meta muted">第 4 / 6 步</p>
+      <p class="rs__meta muted" aria-live="polite" aria-atomic="true">第 4 / 6 步</p>
 
       <ol class="rs__stages"><li class="stage stage--done" data-stage="product_parsed" data-state="done">
       <span class="stage__dot" aria-hidden="true"></span>
@@ -690,7 +838,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
           <p class="muted">检索真实公开资料需要一点时间，请勿刷新页面。</p>
         </div>
         <div class="rs__buddy" aria-hidden="true">
-          <img src="assets/kanshan-working.gif" alt="" width="64" height="64" />
+          <span class="mascot mascot--sm" data-mascot="dribble" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-dribble.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-dribble-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
         </div>
       </div>
 
@@ -698,7 +849,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
            aria-valuemin="1" aria-valuemax="6">
         <div class="rs__fill" style="width:83%"></div>
       </div>
-      <p class="rs__meta muted">第 5 / 6 步</p>
+      <p class="rs__meta muted" aria-live="polite" aria-atomic="true">第 5 / 6 步</p>
 
       <ol class="rs__stages"><li class="stage stage--done" data-stage="product_parsed" data-state="done">
       <span class="stage__dot" aria-hidden="true"></span>
@@ -736,11 +887,15 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         <p class="muted">旅行便携、无需插电、手压萃取</p>
         <p class="muted">199 CNY　生成时间 2026-12-03 20:00（北京时间）</p>
       </header>
+      <div class="report__tools">
+        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
+        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+      </div>
       <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
     <section class="rec" id="rec">
       <div class="rec__head">
-        <h2>建议优先验证</h2>
+        <h2 class="rec__title"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg></span>建议优先验证</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
       </div>
       <p class="rec__country">美国</p>
@@ -852,6 +1007,12 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         </span>
         <span class="dim__num">3</span>
         <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 80，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">80</span>
+        <span class="dim__calc" aria-hidden="true">= 80</span>
       </li></ul>
     </div>
       
@@ -862,15 +1023,25 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
       </div>
       
+      <p class="cov__ok">已确认 2 条本地来源，多为官方贸易 / 法规背景；本地价格与用户反馈仍需单独取证。</p>
       
       
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="0" data-country="United States">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="0" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -880,17 +1051,17 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <ul class="facts"><li>同类产品在美国品牌官方渠道在售，入门价约 46.90 美元，标杆型号约 64.90 美元<a class="fact__ref" href="#ev-0-0" aria-label="跳转到来源 1">[1]</a></li><li>行业媒体存在该品类的横评内容<a class="fact__ref" href="#ev-0-2" aria-label="跳转到来源 3">[3]</a></li></ul>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>199 元人民币定价低于该市场品牌入门价，可用价格优势切入尝鲜人群，但会与白牌正面竞争</li><li>用户公开讨论中出现清洗麻烦与按压费力的抱怨</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>实际月销量与退货率</li><li>食品接触材料合规所需的具体文件</li></ul>
         </div>
@@ -1013,6 +1184,12 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         </span>
         <span class="dim__num">3</span>
         <span class="dim__calc" aria-hidden="true">2×3=6</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 67，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">67</span>
+        <span class="dim__calc" aria-hidden="true">= 67</span>
       </li></ul>
     </div>
       
@@ -1023,7 +1200,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">境外来源</span></div>
@@ -1032,6 +1209,24 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <p class="cov__note">两条来源均为境外站点，本地证据为零，合规与价格带需人工补充。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">德国 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>德国联邦统计局 Destatis（进口与零售统计）</li><li>德国海关 Zoll（关税税则与商品归类）</li><li>欧盟 EUR-Lex / CE 相关法规页面（合规要求）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="1" data-country="Germany">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="1" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -1041,17 +1236,17 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <ul class="facts"><li>德国电商在售白牌手压咖啡机价格约 32.20 欧元<a class="fact__ref" href="#ev-1-0" aria-label="跳转到来源 1">[1]</a></li><li>品牌欧元区官方定价覆盖约 48—140 欧元区间<a class="fact__ref" href="#ev-1-1" aria-label="跳转到来源 2">[2]</a></li><li>该品类在德国同时存在白牌与品牌两套价格体系<a class="fact__ref" href="#ev-1-0" aria-label="跳转到来源 1">[1]</a><a class="fact__ref" href="#ev-1-1" aria-label="跳转到来源 2">[2]</a></li></ul>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>低价切入在德国不是空位，差异化应落在材质说明与质保</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>欧盟合规所需文件清单</li><li>本地物流与退货成本</li></ul>
         </div>
@@ -1155,6 +1350,12 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         </span>
         <span class="dim__num">1</span>
         <span class="dim__calc" aria-hidden="true">2×1=2</span>
+      </li>
+      <li class="dim dim--total" aria-label="五项加权合计 52，等于优先验证匹配分">
+        <span class="dim__label dim__label--total">合计</span>
+        <span class="dim__level" aria-hidden="true"></span>
+        <span class="dim__num dim__num--total">52</span>
+        <span class="dim__calc" aria-hidden="true">= 52</span>
       </li></ul>
     </div>
       
@@ -1165,7 +1366,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
@@ -1174,6 +1375,24 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <p class="cov__note">两条来源作用域均无法确认，其中 1 条等级未知不计入有效来源。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">日本 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>日本财务省贸易统计（按品类查进口额与来源国）</li><li>JETRO 日本贸易振兴机构（流通渠道与进入方式资料）</li><li>日本总务省统计局 / e-Stat（家庭消费与零售统计）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="2" data-country="Japan">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="2" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -1183,17 +1402,17 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <h4>来源事实</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><h4>来源事实</h4></div>
           <p class="conclusion__note">可在下方证据卡中找到对应来源</p>
           <ul class="facts"><li>该品类在日本电商有品牌官方店在售，单点价格约 9,989 日元<a class="fact__ref" href="#ev-2-0" aria-label="跳转到来源 1">[1]</a></li></ul>
         </div>
         <div class="conclusion conclusion--inferences">
-          <h4>AI 推断</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><h4>AI 推断</h4></div>
           <p class="conclusion__note">基于事实的判断，不是来源直接陈述</p>
           <ul class="inferences"><li>在只有单点价格的情况下，日本不宜作为首站</li></ul>
         </div>
         <div class="conclusion conclusion--unknowns">
-          <h4>待验证</h4>
+          <div class="conclusion__hd"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg></span><h4>待验证</h4></div>
           <p class="conclusion__note">本次检索未能确认，建议人工核实</p>
           <ul class="unknowns"><li>本次检索未获得日本本地价格区间的有效来源</li><li>本地用户反馈与竞争密度</li><li>类目排名不能作为销量依据</li><li>存在 1 条来源性质无法判断的页面，已按未知处理、不计入有效来源</li></ul>
         </div>
@@ -1370,7 +1589,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
     
     <main class="failed" data-error-code="QUOTA_EXHAUSTED">
       <div class="failed__buddy" aria-hidden="true">
-        <img src="assets/kanshan-sleep.gif" alt="" width="72" height="72" />
+        <span class="mascot mascot--sm" data-mascot="sleepy" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-sleepy.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-sleepy-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
       </div>
       <h1 class="failed__title">没能完成这次侦察</h1>
       <p class="failed__msg">今日检索额度已用完，今天无法再发起真实检索。可以先看示例报告了解完整流程，明天再回来。</p>
@@ -1383,7 +1605,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
     
     <main class="failed" data-error-code="SEARCH_UNAVAILABLE">
       <div class="failed__buddy" aria-hidden="true">
-        <img src="assets/kanshan-sleep.gif" alt="" width="72" height="72" />
+        <span class="mascot mascot--sm" data-mascot="sleepy" aria-hidden="true">
+      <img class="mascot__anim" src="../assets/kanshan/kanshan-sleepy.gif" alt="" width="320" height="320" decoding="async" loading="lazy">
+      <img class="mascot__still" src="../assets/kanshan/kanshan-sleepy-still.png" alt="" width="200" height="200" decoding="async">
+    </span>
       </div>
       <h1 class="failed__title">没能完成这次侦察</h1>
       <p class="failed__msg">当前无法完成实时证据检索。可以重试，或查看示例报告了解完整流程。</p>

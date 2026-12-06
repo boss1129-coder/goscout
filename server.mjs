@@ -19,7 +19,8 @@
  *   ZHIHU_ACCESS_SECRET=xxx GLM_API_KEY=yyy PORT=3000 node server.mjs
  */
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -919,7 +920,10 @@ const MIME = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
-async function serveStatic(pathname, res) {
+/* 可 gzip 的文本类资源；图片/PDF 不压（GIF 本身已压缩，再压几乎无收益还费 CPU）。 */
+const TEXT_EXT = new Set(['.html', '.js', '.json', '.css', '.svg', '.md', '.txt']);
+
+async function serveStatic(pathname, req, res) {
   const rel = pathname === '/' ? '/index.html' : pathname;
   const file = normalize(join(ROOT, rel));
   if (!file.startsWith(ROOT)) {
@@ -927,11 +931,28 @@ async function serveStatic(pathname, res) {
     return;
   }
   try {
-    const buf = await readFile(file);
-    res.writeHead(200, {
-      'Content-Type': MIME[extname(file)] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
-    });
+    const info = await stat(file);
+    const ext = extname(file);
+    // 内容没变时用 ETag 命中 304，避免每次全量重下（尤其那 6MB 刘看山 GIF）。
+    const etag = `"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+    // HTML 必须每次复验；其余静态资源允许浏览器缓存一天，命中 ETag 时返回 304。
+    const headers = {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+      ETag: etag,
+    };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    let buf = await readFile(file);
+    if (TEXT_EXT.has(ext) && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
+      buf = gzipSync(buf);
+      headers['Content-Encoding'] = 'gzip';
+      headers['Vary'] = 'Accept-Encoding';
+    }
+    res.writeHead(200, headers);
     res.end(buf);
   } catch {
     res.writeHead(404).end('not found');
@@ -1260,11 +1281,11 @@ const server = http.createServer(async (req, res) => {
     '/plan': '/docs/GoScout_产品说明计划书.pdf',
   };
   if (ALIAS[pathname]) {
-    await serveStatic(ALIAS[pathname], res);
+    await serveStatic(ALIAS[pathname], req, res);
     return;
   }
 
-  await serveStatic(pathname, res);
+  await serveStatic(pathname, req, res);
 });
 
 // 定期清理过期任务，避免内存增长

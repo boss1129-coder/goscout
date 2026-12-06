@@ -15,6 +15,7 @@ import type { ReportView, Status } from '../contract/types.js';
 import { ACTION_PLAN, COVERAGE, GLOBAL } from '../copy/index.js';
 import { esc, renderReport } from '../ui/report.js';
 import { renderFailed, renderHome, renderResearching, validateHome } from '../ui/pages.js';
+import { animForStage } from '../ui/mascot.js';
 import { CSS } from '../ui/css.js';
 import type { AnalyzeInput } from '../data/dataSource.js';
 import {
@@ -48,6 +49,11 @@ export interface MountHost {
   scrollToTop?(): void;
   /** 局部回填一段 HTML，用于现场重查结果，避免整页重渲染。Node 替身可不实现。 */
   writePanel?(selector: string, html: string): void;
+  /**
+   * 研究中页的局部更新：只改进度条 / 步骤 / 阶段 / 当前检索，不重建页面。
+   * 避免每轮轮询都换掉刘看山 <img>、让动图反复从头播。返回是否成功更新。
+   */
+  patchProgress?(status: Status, detail: string): boolean;
   /** 给后端请求补上网关参数（如 sharecode）；Node 替身可不实现。 */
   apiUrl?(path: string): string;
   /** 读取文件选择框里的第一个文件；非文件输入或无选择返回 undefined。 */
@@ -155,9 +161,7 @@ export function zhihuDraftToText(view: ReportView): string {
     `我用 GoScout 对比了三个市场的公开资料，结论是优先试 ${rec?.country || '待定市场'}。`,
   ];
   if (rec?.reason) lines.push(rec.reason);
-  if (links.length) {
-    lines.push('', '参考来源（都可点开核对）：', ...links);
-  }
+  if (links.length) lines.push('', '参考来源（都可点开核对）：', ...links);
   if (view.localized_copy?.title) {
     lines.push('', '当地市场表达参考：', view.localized_copy.title);
     for (const p of view.localized_copy.selling_points || []) lines.push(`· ${p}`);
@@ -175,9 +179,14 @@ export function mount(host: MountHost, store: Store) {
   /** 最近一次可渲染的报告，复制计划时要用。 */
   let lastReport: ReportView | undefined;
 
+  // 研究中页最近一次渲染用的刘看山动作：动作不变时只做局部更新，
+  // 不重建整页，避免每次轮询都换掉 <img> 导致动图反复从头播。
+  let lastRunningAnim = '';
+
   const render = (state: AppState): void => {
     switch (state.phase) {
       case 'idle':
+        lastRunningAnim = '';
         host.root.innerHTML = renderHome({
           product: form.product as never,
           errors: form.errors as never,
@@ -188,11 +197,19 @@ export function mount(host: MountHost, store: Store) {
       case 'running': {
         // 还没收到第一帧 status 时给一个起始态，避免空白闪屏。
         const status = toStatus(state.progress);
-        host.root.innerHTML = renderResearching(status, state.progress?.detail ?? '');
+        const detail = state.progress?.detail ?? '';
+        const anim = animForStage(status.stage);
+        // 同一动作阶段只局部更新进度条 / 步骤 / 阶段高亮，不重建 mascot。
+        if (host.patchProgress && anim === lastRunningAnim && host.patchProgress(status, detail)) {
+          return;
+        }
+        host.root.innerHTML = renderResearching(status, detail);
+        lastRunningAnim = anim;
         return;
       }
 
       case 'done':
+        lastRunningAnim = '';
         if (!state.report) {
           // 理论上不会走到：phase=done 必有 report。兜底回首页而不是白屏。
           host.root.innerHTML = renderHome({ product: form.product as never, errors: [] });
@@ -204,6 +221,7 @@ export function mount(host: MountHost, store: Store) {
         return;
 
       case 'failed': {
+        lastRunningAnim = '';
         const status = toStatus(state.progress, {
           stage: 'failed',
           ok: false,
@@ -349,17 +367,17 @@ export function mount(host: MountHost, store: Store) {
     }
   };
 
+  const copyPlan = async (): Promise<void> => {
+    if (!lastReport || !host.copy) return;
+    const ok = await host.copy(planToText(lastReport));
+    host.toast?.(ok ? ACTION_PLAN.copied : '复制失败，请手动选择文本');
+  };
+
   const copyZhihuDraft = async (): Promise<void> => {
     if (!lastReport || !host.copy) return;
     const link = typeof location === 'undefined' ? '' : `\n\n完整报告：${location.href}`;
     const ok = await host.copy(`${zhihuDraftToText(lastReport)}${link}`);
     host.toast?.(ok ? '知乎草稿已复制，可粘贴后补充你的亲身经验' : '复制失败，请手动选择文本');
-  };
-
-  const copyPlan = async (): Promise<void> => {
-    if (!lastReport || !host.copy) return;
-    const ok = await host.copy(planToText(lastReport));
-    host.toast?.(ok ? ACTION_PLAN.copied : '复制失败，请手动选择文本');
   };
 
   /**

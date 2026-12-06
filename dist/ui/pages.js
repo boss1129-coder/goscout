@@ -10,8 +10,8 @@
  *  - 失败态必须给出可执行动作，不能只显示错误码
  *  - 行动计划页与报告页共用同一份 action_plan，不重算
  */
-import { CASE_TEASERS, ERROR_ACTION_LABELS, ERROR_COPY, GLOBAL, HOME, HOME_TRUST, INPUT_MAX_LENGTH, RESEARCHING, STAGE_ORDER, STAGE_TITLES, } from '../copy/index.js';
-import { esc } from './report.js';
+import { ERROR_ACTION_LABELS, ERROR_COPY, GLOBAL, HOME, HOME_TRUST, INPUT_MAX_LENGTH, RESEARCHING, STAGE_ORDER, STAGE_TITLES, } from '../copy/index.js';
+import { esc, ICONS } from './report.js';
 import { animForStage, renderMascot } from './mascot.js';
 export function validateHome(p) {
     const errs = [];
@@ -38,20 +38,13 @@ export function renderHome(state = { product: {}, errors: [] }) {
       </div>`;
     };
     const disabled = state.submitting ? ' disabled' : '';
-    const teaserCards = CASE_TEASERS.map((c) => `
-      <div class="case-strip__item">
-        <p class="case-strip__name">${esc(c.name)}</p>
-        <p class="case-strip__meta">${esc(c.note)}</p>
-        <div class="case-strip__bar"><i style="width:${c.score}%"></i></div>
-        <p class="case-strip__score">${esc(c.top)} · 优先验证匹配分 ${c.score}</p>
-      </div>`).join('');
     const trust = HOME_TRUST.map((t) => `<span>${esc(t)}</span>`).join('');
     return `
     <main class="home">
       <header class="home__head">
         <div class="home__head-row">
           <div class="home__head-text">
-            <div class="home__brand">AI × 出海 · 市场侦察</div>
+            <div class="home__brand"><span class="ico" aria-hidden="true">${ICONS.magnifier}</span>AI × 出海 · 市场侦察</div>
             <h1>${esc(GLOBAL.productName)}</h1>
             <p class="home__lead">${esc(GLOBAL.valueProp)}</p>
             <p class="home__sub">${esc(GLOBAL.subtitle)}</p>
@@ -95,14 +88,9 @@ export function renderHome(state = { product: {}, errors: [] }) {
 
       <div class="home__trust">${trust}</div>
 
-      <section class="home__cases">
-        <h3>三个已跑通的真实案例（分数取自已验证结果，非新采集数据）</h3>
-        <div class="case-strip">${teaserCards}</div>
-        <p class="hint">分数仅用于候选市场排序，不代表市场表现；完整证据见<a href="preview/real.html" target="_blank" rel="noopener noreferrer">真实案例报告</a>。</p>
-        <p class="home__live-link">想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a>
-          <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
-        </p>
-      </section>
+      <p class="home__live-link">想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a>
+        <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
+      </p>
     </main>`;
 }
 /* ------------------------------ B 研究中 ------------------------------ */
@@ -137,7 +125,7 @@ export function renderResearching(status, detail = '') {
            aria-valuemin="1" aria-valuemax="${status.total_steps || STAGE_ORDER.length}">
         <div class="rs__fill" style="width:${pct}%"></div>
       </div>
-      <p class="rs__meta muted">第 ${step} / ${status.total_steps || STAGE_ORDER.length} 步</p>
+      <p class="rs__meta muted" aria-live="polite" aria-atomic="true">第 ${step} / ${status.total_steps || STAGE_ORDER.length} 步</p>
 
       <ol class="rs__stages">${nodes}</ol>
       ${queryLine}
