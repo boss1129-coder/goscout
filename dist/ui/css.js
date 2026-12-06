@@ -233,22 +233,8 @@ background:var(--a-deep);border-color:var(--a-deep);box-shadow:0 10px 22px -8px 
 .home__trust span::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--a);flex:none;
   box-shadow:0 0 0 3px var(--a-soft)}
 
-.home__cases{margin:40px 0 0}
-.home__cases h3{font-size:12px;color:var(--muted);font-weight:700;margin:0 0 14px;
-  font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase}
-.case-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.case-strip__item{position:relative;background:var(--card);border:1px solid var(--line);
-border-radius:var(--r);padding:18px 18px 16px;box-shadow:var(--shadow-xs);
-transition:transform .18s,box-shadow .18s,border-color .18s;overflow:hidden}
-.case-strip__item:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:var(--a-line)}
-.case-strip__item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--a);opacity:.85}
-.case-strip__name{font-size:14px;font-weight:700;margin:0 0 6px}
-.case-strip__meta{font-size:12px;color:var(--muted);margin:0;line-height:1.6}
-.case-strip__bar{height:6px;background:#eeeff2;border-radius:99px;margin:14px 0 8px;overflow:hidden}
-.case-strip__bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),#2b57bd);border-radius:99px}
-.case-strip__score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
-  font-family:var(--mono);letter-spacing:.01em}
-.home__live-link{margin:18px 0 0;padding:16px 20px;border-radius:var(--r);
+/* 案例卡已按组长要求移除，只保留现场检索入口 */
+.home__live-link{margin:40px 0 0;padding:16px 20px;border-radius:var(--r);
   background:linear-gradient(120deg,#0d1322,#121c33);color:#d6ddec;
   font-size:13.5px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
   border:1px solid rgba(91,157,255,.2)}

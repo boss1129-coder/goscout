@@ -10,7 +10,7 @@
  *  - 失败态必须给出可执行动作，不能只显示错误码
  *  - 行动计划页与报告页共用同一份 action_plan，不重算
  */
-import { CASE_TEASERS, ERROR_ACTION_LABELS, ERROR_COPY, GLOBAL, HOME, HOME_TRUST, INPUT_MAX_LENGTH, RESEARCHING, STAGE_ORDER, STAGE_TITLES, } from '../copy/index.js';
+import { ERROR_ACTION_LABELS, ERROR_COPY, GLOBAL, HOME, HOME_TRUST, INPUT_MAX_LENGTH, RESEARCHING, STAGE_ORDER, STAGE_TITLES, } from '../copy/index.js';
 import { esc } from './report.js';
 import { animForStage, renderMascot } from './mascot.js';
 export function validateHome(p) {
@@ -49,13 +49,6 @@ export function renderHome(state = { product: {}, errors: [] }) {
       </div>`;
     };
     const disabled = state.submitting ? ' disabled' : '';
-    const teaserCards = CASE_TEASERS.map((c) => `
-      <div class="case-strip__item">
-        <p class="case-strip__name">${esc(c.name)}</p>
-        <p class="case-strip__meta">${esc(c.note)}</p>
-        <div class="case-strip__bar"><i style="width:${c.score}%"></i></div>
-        <p class="case-strip__score">${esc(c.top)} · 优先验证匹配分 ${c.score}</p>
-      </div>`).join('');
     const trust = HOME_TRUST.map((t) => `<span>${esc(t)}</span>`).join('');
     const stats = HOME_STATS.map((s) => `<li><b>${esc(s.value)}</b><em>${esc(s.title)}</em><span>${esc(s.label)}</span></li>`).join('');
     return `
@@ -120,14 +113,9 @@ export function renderHome(state = { product: {}, errors: [] }) {
 
         <div class="home__trust">${trust}</div>
 
-        <section class="home__cases">
-          <h3>三个已跑通的真实案例（分数取自已验证结果，非新采集数据）</h3>
-          <div class="case-strip">${teaserCards}</div>
-          <p class="hint">分数仅用于候选市场排序，不代表市场表现；完整证据见<a href="preview/real.html" target="_blank" rel="noopener noreferrer">真实案例报告</a>。</p>
-          <p class="home__live-link"><span>想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
-            <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
-          </p>
-        </section>
+        <p class="home__live-link"><span>想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
+          <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
+        </p>
       </div>
     </main>`;
 }
