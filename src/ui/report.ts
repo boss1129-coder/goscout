@@ -494,6 +494,10 @@ export function renderReport(view: ReportView): string {
             : ''
         }</p>
       </header>
+      <div class="report__tools">
+        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
+        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+      </div>
       ${renderReportNav(view)}
       ${renderRecommendation(view)}
       ${renderComparison(view)}

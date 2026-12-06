@@ -24,6 +24,7 @@ import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { collectLocalSourcesVerbose, localSourceStatus } from './local_sources.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -330,12 +331,24 @@ async function askModel(prompt, model = 'zhida-fast-1p5', timeoutMs = 90_000) {
 
 /** 从模型输出里稳取 JSON：去掉 ```json 包裹、截取首个 {...} */
 function parseJsonLoose(text) {
-  let s = String(text || '').trim();
-  s = s.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-  const start = s.indexOf('{');
-  const end = s.lastIndexOf('}');
-  if (start >= 0 && end > start) s = s.slice(start, end + 1);
-  return JSON.parse(s);
+  let t = String(text || '').trim();
+  t = t.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  const i = t.indexOf('{');
+  if (i < 0) return null;
+
+  // 12/06 修复：GLM-4V-Flash 可能在 rawText 里重复堆叠文字导致输出被截断，
+  // 结尾 } 丢失。先正常解析；失败则截到最后一个完整字段补 } 再解析，
+  // 保证 rawText 坏掉时 name/description 等核心字段仍能拿到。
+  const j = t.lastIndexOf('}');
+  if (j > i) {
+    try { return JSON.parse(t.slice(i, j + 1)); } catch { /* 落到容错 */ }
+  }
+  let cut = t.lastIndexOf(',');
+  while (cut > i) {
+    try { return JSON.parse(t.slice(i, cut) + '}'); }
+    catch { cut = t.lastIndexOf(',', cut - 1); }
+  }
+  try { return JSON.parse(t.slice(i) + '}'); } catch { return null; }
 }
 
 /* ------------------------------ 产品图识别 ------------------------------ */
@@ -352,7 +365,9 @@ const EXTRACT_PROMPT = `你在帮一个跨境电商选品工具做「产品信�
 3. price 只有在图上标注了带币种的价格时才填（如 "199 CNY"、"$29.99"），否则留空。
 4. sellingPoints 只抄图上原文的卖点短语，不要润色、不要扩写，最多 5 条。
 5. description 用一句话描述这个产品是什么、解决什么问题，只能基于图上信息。
-6. 如果这张图跟产品无关（比如纯风景、纯 logo），所有字段留空，rawText 说明「无法识别产品信息」。
+6. rawText 只写一次图上文字，禁止重复堆叠同一词句，总长不超过 300 字；
+   这是硬性要求——超长输出会被截断导致整个结果失败。
+7. 如果这张图跟产品无关（比如纯风景、纯 logo），所有字段留空，rawText 说明「无法识别产品信息」。
 
 只返回 JSON，不要 Markdown 代码块，不要解释：
 {
@@ -373,6 +388,19 @@ const EXTRACT_PROMPT = `你在帮一个跨境电商选品工具做「产品信�
 - 与 sellingPoints 重复的内容不要放进来。
 - 每条不超过 80 字；没有就给空数组。
 - 它是「补充参考」，不是产品主信息，优先级低于表单填写内容。`;
+
+/** 12/06：去重连续/重复行，避免模型 rawText 堆叠同一词句。 */
+function dedupeLines(text) {
+  const seen = new Set();
+  const out = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const s = line.trim();
+    if (!s || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+  }
+  return out.join('\n');
+}
 
 function clip(v, max) {
   return typeof v === 'string' ? v.trim().slice(0, max) : '';
@@ -436,7 +464,7 @@ async function extractProduct(imageBase64, mimeType) {
         ? parsed.supplement.map((x) => clip(x, 80)).filter(Boolean).slice(0, 8)
         : [],
     },
-    rawText: clip(parsed.rawText, 2000),
+    rawText: dedupeLines(clip(parsed.rawText, 4000)).slice(0, 300),
     model: data?.model || GLM_MODEL,
   };
 }
@@ -499,6 +527,16 @@ ${supplement.map((s) => `  - ${s}`).join('\n')}
 产品特点：${product.description}
 价格：${product.price || '未提供'}
 
+优势识别（必须主动做）：
+- 价格优势：如果上面给出了本产品定价，把它与检索到的该市场同类商品价格比较。按汇率折算到同一币种后，若本产品明显更低，就写成一条优势放进 product_fit 或 inferences，写明两边数字与来源。没有同类商品价格就跳过，不要硬凑。
+- 质量与规格优势：产品特点或图片补充里写明的材质、容量、压力、续航、静音、认证标注等规格，本身就是产品优势，直接写进 product_fit、inferences 和 localized_copy.selling_points。
+- 产品信息和图片补充都是用户提供的真实输入，可作为产品自身属性的依据；只是它们不能写进 facts（facts 只认公开检索证据）。
+
+语言风格（必须遵守）：
+- 只写有的，不写没有的。禁止「未经第三方验证」「仅供参考」「待人工核实」「需要注意」「存在不确定性」这类防御性表述。
+- 推断就正面写结论。真正没查到的点统一放进 unknowns，不要在正文里反复声明局限。
+- 句子短、具体，有数字就说数字。
+
 下面是三个市场的真实公开检索结果，括号内是来源等级（A 官方/法规，B 可信研究或媒体，C 聚合站/电商/论坛，未知 无法判断）。
 
 ${evidenceBlocks}
@@ -529,7 +567,8 @@ ${supplementBlock}请只依据上面的证据做判断，严格输出如下 JSON
 2. 严禁写出市场规模、市占率、年增长率、月销量、预计销售额、成功率等任何没有直接来源的数字。
 3. action_plan 必须正好 7 条，day 从 1 到 7。
 4. 不要出现「已通过 FDA 认证」「已获 CE 认证」这类结论。
-5. 图片补充信息不得作为 facts 的证据来源；与产品信息（表单）冲突时以产品信息为准，且图片补充信息不直接参与 score_breakdown 五维评分。`;
+5. 图片补充信息不得作为 facts 的证据来源；与产品信息（表单）冲突时以产品信息为准，且图片补充信息不直接参与 score_breakdown 五维评分。
+6. 不得在 product_fit / competition / inferences / recommendation.reason / localized_copy 中写防御性免责话；没有查到的信息只放进 unknowns，不要在正文里声明「没有」。`;
 }
 
 async function runAnalysis(jobId, product) {
@@ -563,6 +602,17 @@ async function runAnalysis(jobId, product) {
         searchZhihu(q4, 5).catch(() => ({ items: [] })),
         ...localQueries.map((q) => searchGlobal(q, 6).catch(() => ({ items: [] }))),
       ]);
+      // 本地站直连采集（免费、免 key）：kakaku + Open Food Facts 27 国。
+      // 抓不到返回空，绝不伪造；用 verbose 版区分「抓取失败」和「品类无数据」。
+      const localRes = await collectLocalSourcesVerbose(
+        m.country,
+        [localQueriesFor(m, product).join(' ') || product.name],
+        { useOpenData: true, openKeyword: product.name }
+      ).catch(() => ({ items: [], note: '采集异常' }));
+      const localDirect = localRes.items || [];
+      if (localDirect.length) results.push({ items: localDirect });
+      const localNote = localRes.note || '';
+
       const seen = new Set();
       const evidence = [];
       for (const it of results.flatMap((r) => r.items || [])) {
@@ -576,7 +626,8 @@ async function runAnalysis(jobId, product) {
           date: it.date || '',
           indexed_at: new Date().toISOString().slice(0, 10),
           grade: gradeOf(it.site),
-          supports: '',
+          // 保留采集端标注：开放商品库是「同市场快消品参照」，不能冒充耐用品本身的本地证据。
+          supports: it.supports || '检索到的相关来源',
           market_scope: scopeOf(it.site, m),
           source_origin: 'search',
         });
@@ -600,7 +651,8 @@ async function runAnalysis(jobId, product) {
     }
 
     setStage('evidence_ready', 4, `${withEvidence.reduce((n, m) => n + m.evidence.length, 0)} 条来源`);
-    const parsed = parseJsonLoose(await askModel(buildPrompt(product, withEvidence)));
+    // parseJsonLoose 解析失败返回 null（截断容错），用空对象兜底避免 TypeError。
+    const parsed = parseJsonLoose(await askModel(buildPrompt(product, withEvidence))) || {};
     setStage('compared', 5);
 
     const modelMarkets = Array.isArray(parsed.markets) ? parsed.markets : [];
@@ -881,6 +933,8 @@ const server = http.createServer(async (req, res) => {
       analyze: true,
       // 前端据此决定上传区提示；未配置时识图优雅降级，手填流程不受影响
       extractConfigured: Boolean(GLM_KEY),
+      // 12/06：本地免费来源通道状态（kakaku + Open Food Facts，27 国，零 key）
+      localSources: localSourceStatus(),
     });
     return;
   }
@@ -1037,7 +1091,7 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const text = await askModel(prompt, 'zhida-fast-1p5', 60_000);
-      const parsed = parseJsonLoose(text);
+      const parsed = parseJsonLoose(text) || {};
       const copy = {
         language: String(parsed.language || langHint).trim(),
         title: String(parsed.title || '').trim(),

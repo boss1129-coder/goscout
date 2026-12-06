@@ -459,6 +459,15 @@ export function mount(host: MountHost, store: Store) {
       case 'fill-example':
         fillExample();
         return;
+      case 'print-report':
+        // 浏览器原生打印 → 用户选「另存为 PDF」。
+        // 零依赖、离线可用、不需要任何 key；打印样式在 css.ts 的 @media print 里。
+        if (typeof window !== 'undefined' && typeof window.print === 'function') {
+          window.print();
+        } else {
+          host.toast?.('当前环境不支持打印，请用浏览器打开后按 Ctrl+P');
+        }
+        return;
       case 'copy-plan':
         void copyPlan();
         return;

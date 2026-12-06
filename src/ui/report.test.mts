@@ -162,5 +162,15 @@ check('无市场时显示明确提示', (() => {
   return renderReport({ ...out.data, markets: [] }).includes(REPORT.emptyResult);
 })());
 
+
+
+/* ---------------- 12/06：报告另存为 PDF ---------------- */
+
+console.log('\n[PDF] 报告打印');
+const pdfHtml = render(clone());
+check('报告页有「保存为 PDF」按钮', pdfHtml.includes('data-action="print-report"'));
+check('按钮文案正确', pdfHtml.includes('保存为 PDF'));
+check('有提示说明另存为 PDF', pdfHtml.includes('另存为 PDF'));
+
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
 process.exit(fail > 0 ? 1 : 0);

@@ -339,9 +339,31 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .conclusions{grid-template-columns:1fr}
 }
 @media print{
+  /* 报告页打印 / 另存为 PDF 的专用样式 */
   .badge{position:static}
   .home,.rs,.failed,.planpage,.report{box-shadow:none}
   .case-strip__item,.market,.viz,.cov{break-inside:avoid}
+
+  /* 不打印交互元素 */
+  .report__tools,.report__nav,.plan__actions,.cov__probe-btn,
+  .home__modes,.home__actions,.btn--ghost,button{display:none!important}
+
+  /* 隐藏首页与研究中的壳，只留报告正文 */
+  .home,.rs,.failed{display:none!important}
+
+  /* 证据默认折叠，打印时全部展开，避免 PDF 里只有 2 条 */
+  .ev--extra{display:block!important}
+  .ev__more{display:none!important}
+
+  body{background:#fff}
+  .report{margin:0;padding:0;max-width:none}
+  a{color:#1b1f24;text-decoration:none}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:9px;color:#667085}
+
+  /* 保留事实/推断/待验证三区边线，灰度打印仍可辨 */
+  .fact,.infer,.todo{border-left-width:2px!important}
+
+  @page{margin:14mm 12mm}
 }
 /* 页内导航：横向可滚，长报告也能一步跳到目标章节 */
 .report__nav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding:8px 2px;

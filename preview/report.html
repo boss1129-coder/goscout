@@ -65,6 +65,18 @@ box-shadow:0 0 0 3px var(--a-soft)}
 .field--notice{background:#f8faf9;border:1px dashed var(--line);border-radius:var(--r-sm);padding:10px 12px;margin-top:-4px}
 .field--notice label{color:var(--muted)}
 .field--notice .field__note{margin:0}
+
+/* 识图上传区（12/05 后端组员 B 提交，合并进主线；12/05 晚简化为单入口） */
+.field--upload{background:#f8faf9;border:1px dashed var(--line);border-radius:var(--r-sm);padding:12px;margin-top:-4px}
+.field--upload input[type=file]{font-size:13px;width:100%;padding:6px 0}
+.upload__status{font-size:12px;margin-top:8px;color:var(--muted);min-height:16px}
+.upload__status--reading{color:var(--a)}
+.upload__status--done{color:#2f7d5c;font-weight:600}
+.upload__status--error{color:var(--warn);font-weight:600}
+.upload__preview{display:flex;gap:12px;align-items:flex-start;margin-top:10px}
+.upload__preview img{max-width:132px;max-height:132px;border-radius:var(--r-sm);border:1px solid var(--line);object-fit:cover}
+.upload__result{font-size:12px;color:var(--muted);line-height:1.7;flex:1}
+
 .field__err{font-size:12px;color:var(--warn);margin:5px 0 0;font-weight:600}
 .field__count{float:right;font-size:11px;color:var(--faint);font-weight:400;font-variant-numeric:tabular-nums}
 .home__actions{display:flex;gap:10px;margin:6px 0 14px;align-items:center}
@@ -212,6 +224,39 @@ border-radius:6px;padding:7px 10px;border:1px solid #f0d8c8}
 .cov__note{margin:8px 0 0;font-size:13px;color:#374151}
 .cov__disclaimer{margin:8px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
 .cov__hint{margin:6px 0 0;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cov__ok{margin:10px 0 0;font-size:12px;color:#1c6b46;background:#e6f2ea;border:1px solid #c9e4d5;
+border-radius:6px;padding:7px 10px;line-height:1.5}
+.cov__guide{margin:10px 0 0;border:1px solid var(--a-line);border-radius:var(--r-sm);
+background:var(--a-soft);padding:0 12px 10px}
+.cov__guide>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--a-deep);
+padding:9px 0;list-style:none}
+.cov__guide>summary::-webkit-details-marker{display:none}
+.cov__guide>summary::before{content:'▸  ';font-weight:700}
+.cov__guide[open]>summary::before{content:'▾  '}
+.cov__guide-note,.cov__guide-disclaimer{margin:0 0 8px;font-size:12px;line-height:1.65;color:#374151}
+.cov__guide-disclaimer{color:var(--warn);font-weight:600}
+.cov__guide-label{margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--a-deep)}
+.cov__entries,.cov__steps{margin:0;padding-left:18px;font-size:12px;line-height:1.75;color:#374151}
+.cov__probe{margin:12px 0 0;padding-top:10px;border-top:1px dashed var(--line)}
+.cov__probe-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cov__probe-head strong{font-size:13px;color:#344054}
+.cov__probe-btn{font-size:12px;padding:6px 12px;border-radius:var(--r-sm);border:1px solid var(--a-line);
+background:var(--a-soft);color:var(--a-deep);font-weight:600;cursor:pointer}
+.cov__probe-btn:hover{background:#dce8f6}
+.cov__probe-btn[disabled]{opacity:.6;cursor:default}
+.cov__probe-note{margin:6px 0 0;font-size:11px;color:var(--muted);line-height:1.5}
+.cov__probe-slot:empty{display:none}
+.cov__probe-slot{margin:10px 0 0;font-size:12px}
+.probe__state{margin:0;padding:8px 10px;border-radius:6px;background:#f6f7f9;color:#475467}
+.probe__ok{margin:0 0 8px;color:#1c6b46;font-weight:600}
+.probe__meta{margin:0 0 6px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.probe__list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.probe__item{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fdfdfc}
+.probe__item a{color:var(--a-deep);font-weight:600;text-decoration:none;word-break:break-all}
+.probe__item a:hover{text-decoration:underline}
+.probe__site{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
+.probe__tag{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;border-radius:3px;
+padding:1px 5px;background:#e6f2ea;color:#1c6b46}
 .fact__ref{display:inline-block;margin-left:4px;font-size:11px;text-decoration:none;
 background:#e8eef6;color:#0b4f8a;border-radius:4px;padding:0 5px;font-weight:700}
 .fact__ref:hover{background:#d5e3f2}
@@ -284,9 +329,31 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .conclusions{grid-template-columns:1fr}
 }
 @media print{
+  /* 报告页打印 / 另存为 PDF 的专用样式 */
   .badge{position:static}
   .home,.rs,.failed,.planpage,.report{box-shadow:none}
   .case-strip__item,.market,.viz,.cov{break-inside:avoid}
+
+  /* 不打印交互元素 */
+  .report__tools,.report__nav,.plan__actions,.cov__probe-btn,
+  .home__modes,.home__actions,.btn--ghost,button{display:none!important}
+
+  /* 隐藏首页与研究中的壳，只留报告正文 */
+  .home,.rs,.failed{display:none!important}
+
+  /* 证据默认折叠，打印时全部展开，避免 PDF 里只有 2 条 */
+  .ev--extra{display:block!important}
+  .ev__more{display:none!important}
+
+  body{background:#fff}
+  .report{margin:0;padding:0;max-width:none}
+  a{color:#1b1f24;text-decoration:none}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:9px;color:#667085}
+
+  /* 保留事实/推断/待验证三区边线，灰度打印仍可辨 */
+  .fact,.infer,.todo{border-left-width:2px!important}
+
+  @page{margin:14mm 12mm}
 }
 /* 页内导航：横向可滚，长报告也能一步跳到目标章节 */
 .report__nav{display:flex;gap:6px;overflow-x:auto;margin:14px 0 4px;padding:8px 2px;
@@ -311,6 +378,39 @@ padding:8px 12px;list-style:none}
 .ev__more>summary:hover{background:#dff0e8}
 .ev__more .ev__list{margin-top:10px}
 
+/* ---------- 刘看山形象（来自前端组员 C 的形象层 v2） ----------
+   角色是浅灰白配黑描边，直接压在白卡上脚下会"浮"，
+   所以用一道淡投影当地面；装饰层不进无障碍树（渲染处已 aria-hidden）。
+   动图约 1MB，静帧约 20KB；prefers-reduced-motion 下回落同角色静帧。 */
+.mascot{position:relative;flex:none;line-height:0;align-self:flex-end}
+.mascot img{display:block;width:100%;height:auto;position:relative;z-index:1}
+.mascot::after{content:"";position:absolute;left:14%;right:14%;bottom:3%;height:7px;
+border-radius:50%;background:rgba(27,31,36,.09);z-index:0}
+.mascot--sm{width:72px}
+.mascot--md{width:132px}
+.mascot--lg{width:176px}
+/* 选择器都带两个类名：要盖住上面的 .mascot img，光靠单类名权重不够 */
+.mascot .mascot__still{display:none}
+.mascot--static .mascot__still{display:block}
+@media (prefers-reduced-motion:reduce){
+.mascot .mascot__anim{display:none}
+.mascot .mascot__still{display:block}
+}
+/* 窄屏收窄形象，给正文让位 */
+@media (max-width:600px){
+.mascot--lg{width:96px}
+.mascot--md{width:88px}
+.mascot--sm{width:56px}
+}
+/* 主线容器适配：三个 buddy 容器各有限定尺寸，形象层跟随容器而非档位 */
+.home__buddy .mascot,.rs__buddy .mascot,.failed__buddy .mascot{width:100%}
+.home__buddy .mascot__anim,.home__buddy .mascot__still{width:72px;height:72px;object-fit:contain}
+.rs__buddy .mascot__anim,.rs__buddy .mascot__still{width:64px;height:64px;object-fit:contain}
+.failed__buddy .mascot__anim,.failed__buddy .mascot__still{width:72px;height:72px;object-fit:contain}
+@media (max-width:600px){
+.home__buddy .mascot__anim,.home__buddy .mascot__still{width:52px;height:52px}
+}
+
 </style></head>
 <body><section data-case="builtin_mock（示例数据）"><p class="muted" style="padding-top:24px">◤ builtin_mock（示例数据）</p>
     <main class="report">
@@ -324,6 +424,10 @@ padding:8px 12px;list-style:none}
         <p class="muted">旅行便携、无需插电、手压萃取</p>
         <p class="muted">199 CNY　生成时间 2026-12-03 20:00（北京时间）</p>
       </header>
+      <div class="report__tools">
+        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
+        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+      </div>
       <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
     <section class="rec" id="rec">
@@ -450,15 +554,25 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
       </div>
       
+      <p class="cov__ok">已确认 2 条本地来源，多为官方贸易 / 法规背景；本地价格与用户反馈仍需单独取证。</p>
       
       
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="0" data-country="United States">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="0" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -611,7 +725,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">境外来源</span></div>
@@ -620,6 +734,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源均为境外站点，本地证据为零，合规与价格带需人工补充。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">德国 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>德国联邦统计局 Destatis（进口与零售统计）</li><li>德国海关 Zoll（关税税则与商品归类）</li><li>欧盟 EUR-Lex / CE 相关法规页面（合规要求）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="1" data-country="Germany">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="1" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -753,7 +885,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
@@ -762,6 +894,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源作用域均无法确认，其中 1 条等级未知不计入有效来源。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">日本 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>日本财务省贸易统计（按品类查进口额与来源国）</li><li>JETRO 日本贸易振兴机构（流通渠道与进入方式资料）</li><li>日本总务省统计局 / e-Stat（家庭消费与零售统计）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="2" data-country="Japan">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="2" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -901,6 +1051,10 @@ padding:8px 12px;list-style:none}
         <p class="muted">旅行便携、无需插电、手压萃取</p>
         <p class="muted">199 CNY　生成时间 2026-12-03 20:00（北京时间）</p>
       </header>
+      <div class="report__tools">
+        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
+        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+      </div>
       <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
     <section class="rec" id="rec">
@@ -1027,15 +1181,25 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
       </div>
       
+      <p class="cov__ok">已确认 2 条本地来源，多为官方贸易 / 法规背景；本地价格与用户反馈仍需单独取证。</p>
       
       
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="0" data-country="United States">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="0" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -1188,7 +1352,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">境外来源</span></div>
@@ -1197,6 +1361,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源均为境外站点，本地证据为零，合规与价格带需人工补充。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">德国 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>德国联邦统计局 Destatis（进口与零售统计）</li><li>德国海关 Zoll（关税税则与商品归类）</li><li>欧盟 EUR-Lex / CE 相关法规页面（合规要求）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="1" data-country="Germany">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="1" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -1330,7 +1512,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
@@ -1339,6 +1521,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源作用域均无法确认，其中 1 条等级未知不计入有效来源。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">日本 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>日本财务省贸易统计（按品类查进口额与来源国）</li><li>JETRO 日本贸易振兴机构（流通渠道与进入方式资料）</li><li>日本总务省统计局 / e-Stat（家庭消费与零售统计）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="2" data-country="Japan">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="2" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -1478,6 +1678,10 @@ padding:8px 12px;list-style:none}
         <p class="muted">旅行便携、无需插电、手压萃取</p>
         <p class="muted">199 CNY　生成时间 2026-12-03 20:00（北京时间）</p>
       </header>
+      <div class="report__tools">
+        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
+        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+      </div>
       <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
     <section class="rec" id="rec">
@@ -1604,15 +1808,25 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
       </div>
       
+      <p class="cov__ok">已确认 2 条本地来源，多为官方贸易 / 法规背景；本地价格与用户反馈仍需单独取证。</p>
       
       
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="0" data-country="United States">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="0" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -1765,7 +1979,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">境外来源</span></div>
@@ -1774,6 +1988,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源均为境外站点，本地证据为零，合规与价格带需人工补充。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">德国 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>德国联邦统计局 Destatis（进口与零售统计）</li><li>德国海关 Zoll（关税税则与商品归类）</li><li>欧盟 EUR-Lex / CE 相关法规页面（合规要求）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="1" data-country="Germany">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="1" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -1907,7 +2139,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
@@ -1916,6 +2148,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源作用域均无法确认，其中 1 条等级未知不计入有效来源。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">日本 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>日本财务省贸易统计（按品类查进口额与来源国）</li><li>JETRO 日本贸易振兴机构（流通渠道与进入方式资料）</li><li>日本总务省统计局 / e-Stat（家庭消费与零售统计）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="2" data-country="Japan">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="2" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -2051,6 +2301,10 @@ padding:8px 12px;list-style:none}
         <p class="muted">旅行便携、无需插电、手压萃取</p>
         <p class="muted">199 CNY　生成时间 2026-12-03 20:00（北京时间）　<span class="chip chip--live">本次为实时检索</span></p>
       </header>
+      <div class="report__tools">
+        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
+        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+      </div>
       <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a></nav>
       
     <section class="rec" id="rec">
@@ -2177,15 +2431,25 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">3</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">归属不明</span></div>
       </div>
       
+      <p class="cov__ok">已确认 2 条本地来源，多为官方贸易 / 法规背景；本地价格与用户反馈仍需单独取证。</p>
       
       
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="0" data-country="United States">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="0" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -2338,7 +2602,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">境外来源</span></div>
@@ -2347,6 +2611,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源均为境外站点，本地证据为零，合规与价格带需人工补充。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">德国 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>德国联邦统计局 Destatis（进口与零售统计）</li><li>德国海关 Zoll（关税税则与商品归类）</li><li>欧盟 EUR-Lex / CE 相关法规页面（合规要求）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="1" data-country="Germany">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="1" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
@@ -2480,7 +2762,7 @@ padding:8px 12px;list-style:none}
       <div class="cov__grid">
         <div class="cov__cell"><span class="cov__num">2</span><span class="cov__label">来源总数</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">有效来源</span></div>
- <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
+        <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A 级</span></div>
         <div class="cov__cell"><span class="cov__num">1</span><span class="cov__label">A/B 级</span></div>
         <div class="cov__cell cov__cell--zero"><span class="cov__num">0</span><span class="cov__label">本地来源</span></div>
         <div class="cov__cell"><span class="cov__num">0</span><span class="cov__label">境外来源</span></div>
@@ -2489,6 +2771,24 @@ padding:8px 12px;list-style:none}
       <p class="cov__note">两条来源作用域均无法确认，其中 1 条等级未知不计入有效来源。</p>
       <p class="cov__warn" data-coverage-local-zero="true">该市场没有可确认的本地来源，本地证据为零。</p>
       
+      <details class="cov__guide" data-coverage-guide="true">
+        <summary>本地证据为零，怎么补？</summary>
+        <p class="cov__guide-note">本轮已按目标市场的本地语言与机构名扩展检索。能补到的是市场级贸易、法规与统计背景，不是该产品在当地的售价或用户评价；查不到就保留为零，不填充。</p>
+        <p class="cov__guide-label">日本 · 建议先查的官方入口</p>
+        <ul class="cov__entries"><li>日本财务省贸易统计（按品类查进口额与来源国）</li><li>JETRO 日本贸易振兴机构（流通渠道与进入方式资料）</li><li>日本总务省统计局 / e-Stat（家庭消费与零售统计）</li></ul>
+        <p class="cov__guide-label">补证顺序</p>
+        <ol class="cov__steps"><li>先按上面的官方入口核对品类口径与最新年份。</li><li>需要产品级价格与反馈时，另去当地零售商与社区取证。</li><li>补进来的每条来源都要能点回原文，并标明是官方背景还是用户声音。</li></ol>
+        <p class="cov__guide-disclaimer">官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。</p>
+      </details>
+      
+      <div class="cov__probe" data-coverage-probe="true">
+        <div class="cov__probe-head">
+          <strong>现场重查本地来源</strong>
+          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="2" data-country="Japan">重查本地来源</button>
+        </div>
+        <p class="cov__probe-note">用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。</p>
+        <div class="cov__probe-slot" data-probe-slot="2" aria-live="polite"></div>
+      </div>
       <p class="cov__hint">A/B 级已包含 A 级，两列不可相加。</p>
       <p class="cov__disclaimer">这里统计的是本次检索到的来源结构，不是市场规模。数字小说明该市场公开资料难获取，不代表市场不值得做。</p>
     </section>
