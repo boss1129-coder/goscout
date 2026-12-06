@@ -3,59 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2458c9">
 <title>GoScout · 现场检索</title>
 <style>
-  :root{--ink:#1b2333;--muted:#667085;--line:#e5e9f0;--bg:#f6f8fc;--card:#fff;
-  --a:#2458c9;--a-deep:#1b3f94;--a-soft:#e9effb;--a-line:#c9d8f3;--warn:#8a3b12;--warn-soft:#fdf0e8}
+  /* 与主应用同一套视觉语言：深色侦察头 + 浅色结果区。
+     这里不引 css.ts（本页是独立静态页），但变量与主站保持一致。 */
+  :root{--ink:#10131a;--muted:#5c606b;--line:#e2e4e8;--bg:#f6f7f8;--card:#fff;
+  --a:#0e2a6b;--a-deep:#0a1d4a;--a-soft:#e7eaf2;--a-line:#c9d0e2;--warn:#8a3b12;--warn-soft:#fdf0e8;
+  --night:#070b13;--night-2:#0c121f;--night-3:#12192b;
+  --radar:#3367e2;--radar-line:rgba(91,157,255,.26);
+  --on-night:#e9ecf4;--on-night-dim:#9fa8bd;--on-night-faint:#6d778d;
+  --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,monospace}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
   font:15px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
-  h1{font-size:28px;margin:0 0 8px;letter-spacing:-.02em}
+  a{color:#0b4f8a}
+  .head{position:relative;overflow:hidden;color:var(--on-night);
+  background:radial-gradient(120% 150% at 84% 0%,var(--night-3) 0%,var(--night-2) 44%,var(--night) 100%);
+  padding:40px 0 88px;border-bottom:1px solid rgba(91,157,255,.14)}
+  .head__grid{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px),
+  linear-gradient(180deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(120% 90% at 78% 30%,#000,transparent 72%);
+  mask-image:radial-gradient(120% 90% at 78% 30%,#000,transparent 72%)}
+  .head__inner{position:relative;z-index:2;max-width:900px;margin:0 auto;padding:0 24px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;
+  font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--radar);
+  border:1px solid var(--radar-line);background:rgba(91,157,255,.07);border-radius:999px;
+  padding:5px 11px;margin:0 0 16px}
+  .eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--radar);
+  animation:blip 2.6s ease-out infinite}
+  @keyframes blip{0%{box-shadow:0 0 0 0 rgba(91,157,255,.6)}70%{box-shadow:0 0 0 12px rgba(91,157,255,0)}100%{box-shadow:0 0 0 0 rgba(91,157,255,0)}}
+  h1{font-size:clamp(28px,3.4vw,40px);margin:0 0 12px;letter-spacing:-.03em;color:#fff;font-weight:750;line-height:1.15}
   h3{font-size:17px;margin:0}
-  a{color:var(--a-deep)}
-  .wrap{max-width:900px;margin:0 auto;padding:40px 24px 64px}
-  .lead{color:var(--muted);margin:0 0 6px}
-  .lead-sm{font-size:13px;color:var(--muted);margin:0 0 24px}
-  .notice{background:var(--a-soft);border:1px solid var(--a-line);border-radius:12px;
-  padding:14px 16px;font-size:13px;color:var(--a-deep);margin:0 0 24px;line-height:1.7}
-  .notice strong{display:block;margin-bottom:6px}
-  .bar{display:flex;gap:10px;margin:0 0 8px;flex-wrap:wrap}
-  .bar input{flex:1;min-width:220px;font:inherit;padding:11px 14px;border:1px solid #d0d5dd;
-  border-radius:8px;background:#fff}
+  .lead{color:#cfd5e4;margin:0 0 8px;font-size:16px;max-width:36em}
+  .lead-sm{font-size:12.5px;color:var(--on-night-faint);margin:0;max-width:40em}
+  .wrap{max-width:900px;margin:-58px auto 0;padding:0 24px 64px;position:relative;z-index:3}
+  .notice{background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:18px 20px;font-size:13px;color:#374151;margin:0 0 22px;line-height:1.75;
+  box-shadow:0 24px 60px -18px rgba(8,20,44,.28)}
+  .notice strong{display:block;margin-bottom:6px;font-size:12px;font-family:var(--mono);
+  letter-spacing:.12em;text-transform:uppercase;color:var(--a)}
+  .bar{display:flex;gap:10px;margin:0 0 10px;flex-wrap:wrap}
+  .bar input{flex:1;min-width:220px;font:inherit;padding:12px 15px;border:1px solid #d5d7dd;
+  border-radius:10px;background:#fff;transition:border-color .16s,box-shadow .16s}
   .bar input:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px var(--a-soft)}
-  .bar button,.quick button{font:inherit;font-size:14px;font-weight:600;padding:11px 22px;
-  border-radius:8px;border:1px solid var(--a);background:var(--a);color:#fff;cursor:pointer}
+  .bar button,.quick button{font:inherit;font-size:14px;font-weight:700;padding:12px 24px;
+  border-radius:10px;border:1px solid var(--a);background:var(--a);color:#fff;cursor:pointer;
+  box-shadow:0 6px 16px -6px rgba(36,88,201,.55);transition:background .16s,box-shadow .16s}
   .bar button:hover{background:var(--a-deep)}
-  .bar button:disabled{opacity:.55;cursor:not-allowed}
+  .bar button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
   .quick{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px}
-  .quick button{font-size:12px;font-weight:500;padding:6px 12px;background:#fff;color:var(--a);
-  border-color:var(--a-line)}
+  .quick button{font-size:12px;font-weight:600;padding:7px 13px;background:#fff;color:var(--a);
+  border-color:var(--a-line);box-shadow:none}
   .quick button:hover{background:var(--a-soft)}
-  .status{font-size:13px;color:var(--muted);margin:0 0 18px;min-height:20px}
+  .status{font-size:13px;color:var(--muted);margin:0 0 18px;min-height:20px;
+  font-family:var(--mono);letter-spacing:.01em}
   .status.err{color:var(--warn)}
   .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 22px}
-  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center}
-  .stat b{display:block;font-size:24px;color:var(--a-deep);font-variant-numeric:tabular-nums}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 14px;
+  text-align:center;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+  .stat b{display:block;font-size:26px;color:var(--a-deep);font-variant-numeric:tabular-nums;
+  font-family:var(--mono);line-height:1.2}
   .stat span{font-size:12px;color:var(--muted)}
   .ev{list-style:none;padding:0;margin:0;display:grid;gap:10px}
-  .item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 15px}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+  box-shadow:0 1px 2px rgba(16,24,40,.04)}
   .item__head{display:flex;gap:8px;align-items:flex-start}
   .grade{flex:none;font-size:11px;border-radius:4px;padding:2px 7px;font-weight:700;
-  background:var(--a-soft);color:var(--a-deep)}
-  .item__title{color:var(--a-deep);text-decoration:none;font-weight:600}
+  background:#e9eef7;color:#2b4a7d}
+  .item__title{color:#0b4f8a;text-decoration:none;font-weight:600}
   .item__title:hover{text-decoration:underline}
   .item p{margin:5px 0;font-size:13px}
-  .item__meta{font-size:12px;color:var(--muted)}
+  .item__meta{font-size:12px;color:var(--muted);font-family:var(--mono)}
   .foot{border-top:1px solid var(--line);margin-top:36px;padding-top:16px;font-size:12px;color:var(--muted)}
-  @media(max-width:640px){.wrap{padding:28px 16px 48px}h1{font-size:23px}}
+  .back{display:inline-block;margin:0 0 18px;font-size:13px;color:var(--radar);text-decoration:none;
+  border-bottom:1px solid rgba(91,157,255,.35);padding-bottom:1px}
+  .back:hover{border-bottom-color:var(--radar)}
+  @media(max-width:640px){.wrap{padding:0 16px 48px;margin-top:-46px}.head{padding:30px 0 74px}
+  .head__inner{padding:0 16px}h1{font-size:26px}}
 </style>
 </head>
 <body>
+<header class="head">
+  <div class="head__grid" aria-hidden="true"></div>
+  <div class="head__inner">
+    <a class="back" href="index.html">← 回到 GoScout</a>
+    <p class="eyebrow">Live search · 现场检索</p>
+    <h1>现场检索</h1>
+    <p class="lead">用知乎开放平台的「全网搜索」真实检索，结果实时返回、每条可点开原文。</p>
+    <p class="lead-sm">这不是演示数据——每一次搜索都会真实调用接口并消耗额度。</p>
+  </div>
+</header>
 <div class="wrap">
-  <h1>现场检索</h1>
-  <p class="lead">用知乎开放平台的「全网搜索」真实检索，结果实时返回、每条可点开原文。</p>
-  <p class="lead-sm">这不是演示数据——每一次搜索都会真实调用接口并消耗额度。</p>
 
   <div class="notice">
     <strong>这是什么</strong>
@@ -134,7 +173,7 @@ async function run(query) {
     $('list').innerHTML = body.items.map((it) => `
       <li class="item">
         <div class="item__head">
-          <span class="grade">权威度 ${esc(it.authority ?? '未知')}</span>
+          <span class="grade">权威度 ${esc(it.authority)}</span>
           <a class="item__title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
         </div>
         <p class="item__meta">来源站点：${esc(it.site)}${it.date ? '　采集日期：' + esc(it.date) : '　日期未知'}</p>

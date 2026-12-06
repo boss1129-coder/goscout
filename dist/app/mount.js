@@ -12,8 +12,7 @@
  */
 import { ACTION_PLAN, COVERAGE, GLOBAL } from '../copy/index.js';
 import { esc, renderReport } from '../ui/report.js';
-import { renderFailed, renderHome, renderResearching, validateHome } from '../ui/pages.js';
-import { animForStage } from '../ui/mascot.js';
+import { renderFailed, renderHome, renderResearching, renderResearchingBody, renderResearchingMascot, validateHome, } from '../ui/pages.js';
 import { CSS } from '../ui/css.js';
 import { checkImageFile, extractFromImage, mergeIntoForm, } from '../data/extract.js';
 /**
@@ -99,13 +98,12 @@ export function mount(host, store) {
     let form = { product: {}, errors: [] };
     /** 最近一次可渲染的报告，复制计划时要用。 */
     let lastReport;
-    // 研究中页最近一次渲染用的刘看山动作：动作不变时只做局部更新，
-    // 不重建整页，避免每次轮询都换掉 <img> 导致动图反复从头播。
-    let lastRunningAnim = '';
+    /** 研究中页的雷达是否已经挂好——挂好之后只增量更新，绝不再重建它。 */
+    let researchingMounted = false;
     const render = (state) => {
         switch (state.phase) {
             case 'idle':
-                lastRunningAnim = '';
+                researchingMounted = false;
                 host.root.innerHTML = renderHome({
                     product: form.product,
                     errors: form.errors,
@@ -117,17 +115,30 @@ export function mount(host, store) {
                 // 还没收到第一帧 status 时给一个起始态，避免空白闪屏。
                 const status = toStatus(state.progress);
                 const detail = state.progress?.detail ?? '';
-                const anim = animForStage(status.stage);
-                // 同一动作阶段只局部更新进度条 / 步骤 / 阶段高亮，不重建 mascot。
-                if (host.patchProgress && anim === lastRunningAnim && host.patchProgress(status, detail)) {
-                    return;
+                /**
+                 * 关键：进度每变一步都会走到这里。如果把整页 innerHTML 重写一遍，
+                 * 雷达节点会被销毁重建，挂在它上面的 CSS 旋转动画就从第 0 帧重来，
+                 * 表现就是「每进行一步雷达重置一次」。
+                 *
+                 * 所以首帧建壳（含雷达），之后只替换动态区与吉祥物，雷达原地不动。
+                 * 增量更新不可用时（Node 替身、局部节点缺失）回落到整页渲染，行为不变。
+                 */
+                if (researchingMounted) {
+                    const wroteBody = host.writePanel?.('[data-rs-body]', renderResearchingBody(status, detail));
+                    if (wroteBody) {
+                        host.writePanel?.('[data-rs-mascot]', renderResearchingMascot(status));
+                        return;
+                    }
+                    // 局部节点没找到：退回整页重渲染，宁可重置动画也不能丢内容。
+                    researchingMounted = false;
                 }
+                // 首帧：整页渲染并直接带上 detail，避免多一次无谓的重写。
                 host.root.innerHTML = renderResearching(status, detail);
-                lastRunningAnim = anim;
+                researchingMounted = Boolean(host.writePanel);
                 return;
             }
             case 'done':
-                lastRunningAnim = '';
+                researchingMounted = false;
                 if (!state.report) {
                     // 理论上不会走到：phase=done 必有 report。兜底回首页而不是白屏。
                     host.root.innerHTML = renderHome({ product: form.product, errors: [] });
@@ -138,7 +149,7 @@ export function mount(host, store) {
                 host.scrollToTop?.();
                 return;
             case 'failed': {
-                lastRunningAnim = '';
+                researchingMounted = false;
                 const status = toStatus(state.progress, {
                     stage: 'failed',
                     ok: false,
@@ -194,7 +205,7 @@ export function mount(host, store) {
     const handleImagePick = async (file) => {
         const bad = checkImageFile(file);
         if (bad) {
-            host.setUploadFeedback?.({ kind: 'error', message: bad });
+            host.setUploadFeedback?.({ kind: 'error', message: bad, fileName: file.name });
             return;
         }
         let previewUrl = '';
@@ -211,6 +222,7 @@ export function mount(host, store) {
             kind: 'reading',
             message: '正在识别图片内容…',
             previewUrl,
+            fileName: file.name,
         };
         host.setUploadFeedback?.(reading);
         // 部署网关要求同源接口也带 sharecode；本地直连时退化为 /api/extract。
@@ -222,6 +234,7 @@ export function mount(host, store) {
                 kind: 'error',
                 message: out.error || '识别失败，请改用手填',
                 previewUrl,
+                fileName: file.name,
             });
             return;
         }
@@ -258,6 +271,7 @@ export function mount(host, store) {
             message: got === 0 ? '图上未识别到产品信息，请改用手填' : '已识别并预填，可直接修改',
             previewUrl,
             summary: got === 0 ? '' : parts.join(' · '),
+            fileName: file.name,
         };
         host.setUploadFeedback?.(feedback);
         // 预填了字段就重渲染表单让用户确认/修改；识别只做预填，不直接提交。

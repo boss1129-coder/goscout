@@ -10,12 +10,7 @@ import { validateResult } from '../contract/validateResult.js';
 import type { GoScoutResult, Status } from '../contract/types.js';
 import { renderReport } from './report.js';
 import { renderFailed, renderHome, renderPage, renderResearching } from './pages.js';
-import { setMascotBase } from './mascot.js';
 import { CSS } from './css.js';
-
-// 预览页写在 preview/ 下，形象素材在仓库根的 assets/kanshan/，相对路径要退一级。
-// 曾在交付版里漏了这行，导致 preview/pages.html 里刘看山全是裂图。
-setMascotBase('../assets/kanshan/');
 
 const base = JSON.parse(
   readFileSync(new URL('../../src/fixtures/goscout_mock_result.json', import.meta.url), 'utf8'),

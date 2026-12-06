@@ -64,13 +64,23 @@ export async function extractFromImage(file, options = {}) {
             signal: controller.signal,
         });
         if (!res.ok) {
-            // 429/503 给专门措辞，其余走通用
+            // 服务端对 503 已给出更准确的原因（缺哪个 key、能否继续手填），优先用它；
+            // 只有解析不到 body 时才回落到本地措辞。否则那句「请联系管理员」会把
+            // 「可继续手填」这个可执行提示盖掉。
+            let serverMsg = '';
+            try {
+                const body = (await res.json());
+                serverMsg = typeof body.error === 'string' ? body.error.trim() : '';
+            }
+            catch {
+                /* 非 JSON 响应，走下面的兜底表 */
+            }
             const map = {
                 413: '图片太大，请压缩后再试',
                 429: '识别请求太频繁，请稍后再试',
-                503: '识别服务未配置，请联系管理员',
+                503: '识别服务未配置，可继续手填',
             };
-            return { ok: false, error: map[res.status] ?? `识别服务返回 ${res.status}` };
+            return { ok: false, error: serverMsg || map[res.status] || `识别服务返回 ${res.status}` };
         }
         const body = (await res.json());
         if (!body.ok) {

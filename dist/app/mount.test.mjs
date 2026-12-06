@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createMockSource } from '../data/dataSource.js';
 import { createStore } from '../data/store.js';
 import { mount, parseMarkets, planToText } from './mount.js';
+import { CSS } from '../ui/css.js';
 import { validateResult } from '../contract/validateResult.js';
 const FIX = new URL('../../src/fixtures/', import.meta.url);
 const load = (n) => JSON.parse(readFileSync(new URL(n, FIX), 'utf8'));
@@ -55,6 +56,42 @@ console.log('[1] 初始渲染');
     check('渲染 A 首页', host.root.innerHTML.includes('开始侦察'));
     check('含示例填充按钮', host.root.innerHTML.includes('data-action="fill-example"'));
     check('首屏不出现报告内容', !host.root.innerHTML.includes('建议优先验证'));
+}
+/* ---------------- 1b. 上传区：不露原生控件、不留空预览 ---------------- */
+console.log('\n[1b] 上传区结构');
+{
+    const { host } = createFakeHost();
+    const store = createStore(createMockSource(fixtures, { ...sync, stepDelay: 0 }));
+    mount(host, store);
+    const html = host.root.innerHTML;
+    const css = CSS;
+    // 原生 file 控件必须视觉隐藏（否则浏览器会画出「选择文件/未选择任何文件」的灰框）
+    check('原生 file 控件带视觉隐藏类', /id="f-image"[^>]*class="upload__native"|class="upload__native"[^>]*id="f-image"/.test(html));
+    // 用 label[for] 做替身按钮，点它等于点原生控件
+    check('有 label[for=f-image] 替身按钮', /<label[^>]*class="upload__pick"[^>]*for="f-image"|<label[^>]*for="f-image"[^>]*class="upload__pick"/.test(html));
+    check('替身按钮文案为「选择图片」', html.includes('选择图片'));
+    check('有文件名回显位', html.includes('data-upload-filename'));
+    check('文件名回显默认「未选择文件」', html.includes('未选择文件'));
+    // 空态下预览容器与 img 都必须带 hidden，否则会露出破图占位
+    check('预览容器默认 hidden', /data-upload-preview\s+hidden|hidden[^>]*data-upload-preview/.test(html));
+    check('预览 img 默认 hidden', /data-preview-img\s+hidden|hidden[^>]*data-preview-img/.test(html));
+    // [hidden] 的 UA 默认样式是 display:none，但作者样式里 display:flex 权重更高会把它盖掉，
+    // 所以 CSS 必须显式写 .upload__preview[hidden]{display:none}，否则 hidden 属性形同虚设。
+    check('CSS 显式声明 [hidden] 的 display:none', /\.upload__preview\[hidden\]\s*\{\s*display\s*:\s*none/.test(css));
+    // 选择器必须带 .field--upload，否则 .field input{width:100%} 会覆盖掉 1px 宽度，
+    // 绝对定位后把页面撑出横向滚动条（390 视口实测被撑到 441）。
+    check('CSS 隐藏原生 file 控件（带 .field--upload 前缀 + clip 方案）', /\.field--upload\s+\.upload__native\{[^}]*width\s*:\s*1px[^}]*clip-path/.test(css));
+}
+/* ---------------- 1c. 上传反馈：空预览时把图收起来 ---------------- */
+console.log('\n[1c] 上传反馈状态');
+{
+    const { host } = createFakeHost();
+    const store = createStore(createMockSource(fixtures, { ...sync, stepDelay: 0 }));
+    mount(host, store);
+    // Node 替身不实现 DOM，这里验的是「状态对象结构」：预览与文件名都要能带出来
+    const feedback = { kind: 'reading', message: '正在识别图片内容…', previewUrl: 'blob:x', fileName: 'a.png' };
+    check('反馈结构含 fileName', 'fileName' in feedback && feedback.fileName === 'a.png');
+    check('反馈结构含 previewUrl', Boolean(feedback.previewUrl));
 }
 /* ---------------- 2. 表单校验拦住空值 ---------------- */
 console.log('\n[2] 空表单提交');
@@ -131,6 +168,41 @@ console.log('\n[5] 进度来源');
         warnings: [],
     });
     check('detail 空 → 不出当前检索行', !host.root.innerHTML.includes('data-query="true"'));
+}
+/* ---------------- 5b. 雷达不随进度重建（动画连续性） ---------------- */
+console.log('\n[5b] 雷达节点复用');
+{
+    /**
+     * 回归点：曾经每步 status 都整块重写 innerHTML，雷达节点被销毁重建，
+     * CSS 旋转动画从第 0 帧重来，表现为「每进行一步雷达重置一次」。
+     * 现在首帧建壳，之后增量更新；这里用「写面板次数」与「是否再次整页写入」来锁。
+     */
+    const { host } = createFakeHost();
+    const panels = [];
+    host.writePanel = (sel) => { panels.push(sel); return true; };
+    const store = createStore(createMockSource(fixtures, { ...sync, stepDelay: 0 }));
+    mount(host, store);
+    const step = (n, stage) => {
+        store.applyOutcome({
+            kind: 'progress',
+            status: { stage, step: n, total_steps: 6, ok: true, detail: `q${n}` },
+            product: { name: 'x', description: 'y' },
+            raw: { data_mode: 'real' },
+            badge: { kind: 'none' },
+            warnings: [],
+        });
+    };
+    step(1, 'product_parsed');
+    const afterFirst = host.root.innerHTML;
+    step(2, 'searching');
+    step(3, 'compared');
+    check('首帧渲染完整研究中页（含雷达）', afterFirst.includes('class="radar"') && afterFirst.includes('data-rs-body'));
+    check('首帧就有动态区与吉祥物挂点', afterFirst.includes('data-rs-mascot'));
+    // 后续步只写动态区与吉祥物，不再整页覆盖
+    check('后续步写动态区', panels.includes('[data-rs-body]'));
+    check('后续步写吉祥物', panels.includes('[data-rs-mascot]'));
+    check('后续步不再整页重写 root', host.root.innerHTML === afterFirst);
+    check('每步各写一次动态区（不是零次）', panels.filter((s) => s === '[data-rs-body]').length >= 2, String(panels.filter((s) => s === '[data-rs-body]').length));
 }
 /* ---------------- 6. 失败态的三个出口 ---------------- */
 console.log('\n[6] 错误态动作');

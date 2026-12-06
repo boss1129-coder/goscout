@@ -30,8 +30,6 @@ function toProgress(status) {
 }
 export function createStore(source) {
     let state = initialState();
-    /** 数据源可在首屏渲染后切换（后台探测到真实后端时），不影响已开始的任务。 */
-    let currentSource = source;
     const listeners = new Set();
     let unsubscribe;
     const emit = () => {
@@ -94,7 +92,7 @@ export function createStore(source) {
     }
     /** 订阅某次任务的结果流；settled 后自动退订。 */
     function attach(jobId) {
-        unsubscribe = currentSource.subscribe(jobId, (snap) => {
+        unsubscribe = source.subscribe(jobId, (snap) => {
             applyOutcome(snap.outcome, snap.jobId);
             if (snap.settled) {
                 unsubscribe?.();
@@ -104,14 +102,6 @@ export function createStore(source) {
     }
     return {
         getState: () => state,
-        /** 后台探测到真实后端后切源；只影响之后新发起的分析，不中断进行中的任务。 */
-        setSource(next) {
-            currentSource = next;
-        },
-        /** 当前数据源类型，供「刷新恢复」等只在真实模式下才做的逻辑判断。 */
-        sourceKind() {
-            return currentSource.kind;
-        },
         subscribe(listener) {
             listeners.add(listener);
             listener(state);
@@ -124,7 +114,7 @@ export function createStore(source) {
             emit();
             let jobId;
             try {
-                jobId = await currentSource.start(input);
+                jobId = await source.start(input);
             }
             catch {
                 patch({ phase: 'failed', error: { code: 'SEARCH_UNAVAILABLE' } });
@@ -152,7 +142,7 @@ export function createStore(source) {
         },
         /** 错误态「查看示例报告」：展示降级示例，必须保留示例角标。 */
         async viewSample() {
-            const outcome = await currentSource.loadSample();
+            const outcome = await source.loadSample();
             if (outcome.kind !== 'report') {
                 patch({ phase: 'failed', error: { code: 'SCHEMA_INVALID' } });
                 return;

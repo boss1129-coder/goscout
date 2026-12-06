@@ -64,19 +64,32 @@ export function createBrowserHost(root) {
             const preview = root.querySelector('[data-upload-preview]');
             const img = root.querySelector('[data-preview-img]');
             const result = root.querySelector('[data-upload-result]');
+            const name = root.querySelector('[data-upload-filename]');
             if (status) {
                 status.textContent = state.message;
                 status.className = `upload__status upload__status--${state.kind}`;
             }
             if (preview) {
+                // 没有预览图就整块收起；否则会露出一个空的破图占位
                 const show = Boolean(state.previewUrl);
                 preview.hidden = !show;
-                if (show && img)
-                    img.src = state.previewUrl;
+                if (img) {
+                    img.hidden = !show;
+                    if (show)
+                        img.src = state.previewUrl;
+                    else
+                        img.removeAttribute('src');
+                }
             }
             if (result) {
                 result.textContent = state.summary || '';
                 result.hidden = !state.summary;
+            }
+            if (name) {
+                // 文件名回显：让「选了什么」在页面上看得见，替掉原生控件的「未选择文件」
+                const fname = state.fileName ?? '';
+                name.textContent = fname || '未选择文件';
+                name.classList.toggle('upload__filename--set', Boolean(fname));
             }
         },
         async copy(text) {
@@ -128,53 +141,9 @@ export function createBrowserHost(root) {
         },
         writePanel(selector, html) {
             const el = root.querySelector(selector);
-            if (el)
-                el.innerHTML = html;
-        },
-        /**
-         * 研究中页局部更新：只改进度条 / 步骤文案 / 阶段高亮 / 当前检索，
-         * 不重建整页，避免每次轮询都换掉 <img> 让刘看山动图反复重播。
-         * 结构对不上（例如还没渲染研究中页）返回 false，由调用方回退整页渲染。
-         */
-        patchProgress(status, detail) {
-            const fill = root.querySelector('.rs__fill');
-            const bar = root.querySelector('.rs__bar');
-            const stages = root.querySelectorAll('.stage');
-            if (!fill || !bar || !stages.length)
+            if (!el)
                 return false;
-            const total = status.total_steps || 6;
-            const step = Math.max(1, Math.min(status.step || 1, total));
-            const pct = Math.round((step / total) * 100);
-            bar.setAttribute('aria-valuenow', String(step));
-            fill.style.width = `${pct}%`;
-            const meta = root.querySelector('.rs__meta');
-            if (meta)
-                meta.textContent = `第 ${step} / ${total} 步`;
-            const order = [
-                'product_parsed',
-                'markets_selected',
-                'searching',
-                'evidence_ready',
-                'compared',
-                'done',
-            ];
-            const doneIdx = order.indexOf(status.stage);
-            stages.forEach((el, i) => {
-                const st = i < doneIdx ? 'done' : i === doneIdx ? 'active' : 'todo';
-                const node = el;
-                node.className = `stage stage--${st}`;
-                node.dataset.state = st;
-            });
-            const q = root.querySelector('.rs__query');
-            const hasDetail = Boolean(detail.trim());
-            if (hasDetail) {
-                if (!q)
-                    return false; // 需要新建检索行 → 交给整页渲染
-                q.textContent = `当前检索：${detail.trim()}`;
-            }
-            else if (q) {
-                q.remove();
-            }
+            el.innerHTML = html;
             return true;
         },
         apiUrl(path) {

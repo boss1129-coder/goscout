@@ -152,16 +152,36 @@ check('无市场时显示明确提示', (() => {
         return false;
     return renderReport({ ...out.data, markets: [] }).includes(REPORT.emptyResult);
 })());
+/* ---------------- 12/06：三市场对比条的颜色分层 ---------------- */
+console.log('\n[VIZ] 对比条颜色');
+const vizHtml = render(clone());
+check('对比条存在', vizHtml.includes('data-viz="comparison"'));
+// 主分数条：深绿 .viz__fill，不带修饰类
+// 本地证据条：必须带 .viz__fill--local（浅绿），不能与主分数同色
+check('本地证据条用浅绿类', vizHtml.includes('viz__fill--local'));
+check('浅绿条不是主分数条的同款类名', /viz__fill viz__fill--local/.test(vizHtml));
+// 本地来源为 0 的市场：加 muted，显示灰点
+check('本地来源为 0 时走灰点', /viz__fill viz__fill--local viz__fill--muted/.test(vizHtml));
+// 图例必须同时说明三种状态，否则读者会以为浅绿是另一条分数
+check('图例说明深绿=匹配分', vizHtml.includes('优先验证匹配分'));
+check('图例说明浅绿=本地来源条', /浅绿/.test(vizHtml));
+check('图例说明灰点=无数据', /灰点/.test(vizHtml));
 /* ---------------- 12/06：报告另存为 PDF ---------------- */
 console.log('\n[PDF] 报告打印');
 const pdfHtml = render(clone());
 check('报告页有「保存为 PDF」按钮', pdfHtml.includes('data-action="print-report"'));
 check('按钮文案正确', pdfHtml.includes('保存为 PDF'));
 check('有提示说明另存为 PDF', pdfHtml.includes('打印可另存 PDF'));
-/* ---------------- 12/06：知乎草稿按钮 ---------------- */
-console.log('\n[知乎] 社区草稿');
 check('报告页有「生成知乎草稿」按钮', pdfHtml.includes('data-action="copy-zhihu"'));
-check('按钮文案正确', pdfHtml.includes('生成知乎草稿'));
+check('知乎草稿按钮文案正确', pdfHtml.includes('生成知乎草稿'));
 check('提示说明草稿用途', pdfHtml.includes('草稿可直接粘贴到知乎回答/文章'));
+// 位置：导出按钮放在报告末尾（行动计划之后、页脚之前），符合「读完再存」的顺序。
+// 放在页头会让读者还没看内容就先看到导出入口，也挤占首屏。
+const atTools = pdfHtml.indexOf('data-action="print-report"');
+const atPlan = pdfHtml.indexOf('id="plan"');
+const atFoot = pdfHtml.indexOf('report__foot');
+check('导出按钮在行动计划之后', atPlan > -1 && atTools > atPlan, `plan=${atPlan} tools=${atTools}`);
+check('导出按钮在页脚之前', atFoot > -1 && atTools < atFoot, `tools=${atTools} foot=${atFoot}`);
+check('导出区带末尾标记类', pdfHtml.includes('report__tools--end'));
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
 process.exit(fail > 0 ? 1 : 0);

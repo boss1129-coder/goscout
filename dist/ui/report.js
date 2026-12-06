@@ -14,7 +14,6 @@
  *  - 承诺类词句不得出现（脚本兜底）
  */
 import { ACTION_PLAN, BADGE, CONCLUSION_SECTIONS, COVERAGE, EVIDENCE, GLOBAL, LOCAL_GUIDE_STEPS, LOCAL_OFFICIAL_ENTRIES, REPORT, SCORE_DIMENSIONS, gradeLegend, } from '../copy/index.js';
-import { mascotBase } from './mascot.js';
 /* ------------------------------ 工具 ------------------------------ */
 /** 所有外部文本一律转义：证据标题、摘要、站点都来自检索结果，属不可信输入。 */
 export function esc(value) {
@@ -25,16 +24,6 @@ export function esc(value) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
-/**
- * 侦察主题行内图标（1.6 线宽、currentColor、24 viewBox）。
- * 纯装饰，使用处一律 aria-hidden，不进无障碍树。
- */
-export const ICONS = {
-    magnifier: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20 20"/></svg>`,
-    file: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>`,
-    bulb: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.3 1 2.1h5c0-.8.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>`,
-    question: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4"/><path d="M12 17h.01"/></svg>`,
-};
 const orNoData = (v) => v && v.trim() ? esc(v) : `<span class="muted">${esc(GLOBAL.noData)}</span>`;
 /**
  * 把 ISO 时间显示成「2026-12-03 20:00」（统一北京时间）。
@@ -78,7 +67,7 @@ function renderRecommendation(view) {
     return `
     <section class="rec" id="rec">
       <div class="rec__head">
-        <h2 class="rec__title"><span class="ico" aria-hidden="true">${ICONS.magnifier}</span>${esc(REPORT.recommendTitle)}</h2>
+        <h2>${esc(REPORT.recommendTitle)}</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
       </div>
       <p class="rec__country">${esc(zh)}</p>
@@ -102,11 +91,9 @@ function renderScore(m) {
     // 加权系数：30/25/20/15/10 权重 × 5 级满分 = 6/5/4/3/2，
     // 与后端整数公式 6a+5b+4c+3d+2e 完全一致；这里只展示，不参与计算。
     const factors = [6, 5, 4, 3, 2];
-    let total = 0;
     const dims = SCORE_DIMENSIONS.map((d, i) => {
         const level = m.score_breakdown[d.key];
         const factor = factors[i] ?? 0;
-        total += factor * level;
         return `
       <li class="dim">
         <span class="dim__label">${esc(d.label)} <span class="dim__weight">${esc(d.weight)}</span></span>
@@ -119,19 +106,21 @@ function renderScore(m) {
         <span class="dim__calc" aria-hidden="true">${factor}×${level}=${factor * level}</span>
       </li>`;
     }).join('');
-    // 把五项加权贡献逐行相加，末尾给一行「合计」，让 6a+5b+4c+3d+2e 与左侧总分一眼对上。
-    const sumRow = `
-      <li class="dim dim--total" aria-label="五项加权合计 ${total}，等于优先验证匹配分">
-        <span class="dim__label dim__label--total">合计</span>
-        <span class="dim__level" aria-hidden="true"></span>
-        <span class="dim__num dim__num--total">${m.score}</span>
-        <span class="dim__calc" aria-hidden="true">= ${total}</span>
-      </li>`;
     return `
     <div class="score">
       <div class="score__head">
         <span class="score__name">${esc(REPORT.scoreName)}</span>
-        <span class="score__value">${m.score}</span>
+        <span class="score__hint">五维 × 权重，可逐格复算</span>
+      </div>
+      <div class="score__body">
+        <div class="score__ring-wrap">
+          <span class="score__ring" style="--v:${m.score}" role="img"
+                aria-label="${esc(`${REPORT.scoreName} ${m.score} 分，满分 100`)}">
+            <span class="score__value">${m.score}</span>
+          </span>
+          <span class="score__unit">/ 100</span>
+        </div>
+        <ul class="dims">${dims}</ul>
       </div>
       <details class="score__note" open>
         <summary>${esc(REPORT.scoreName)}的算法与边界</summary>
@@ -139,7 +128,6 @@ function renderScore(m) {
         <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
         <p class="hint">${esc(REPORT.competitionNote)}</p>
       </details>
-      <ul class="dims">${dims}${sumRow}</ul>
     </div>`;
 }
 /* ------------------------------ 证据 ------------------------------ */
@@ -305,17 +293,17 @@ export function renderMarket(m, idx) {
 
       <section class="conclusions">
         <div class="conclusion conclusion--facts">
-          <div class="conclusion__hd"><span class="ico" aria-hidden="true">${ICONS.file}</span><h4>${esc(CONCLUSION_SECTIONS.facts.title)}</h4></div>
+          <h4>${esc(CONCLUSION_SECTIONS.facts.title)}</h4>
           <p class="conclusion__note">${esc(CONCLUSION_SECTIONS.facts.note)}</p>
           ${renderFacts(m, idx)}
         </div>
         <div class="conclusion conclusion--inferences">
-          <div class="conclusion__hd"><span class="ico" aria-hidden="true">${ICONS.bulb}</span><h4>${esc(CONCLUSION_SECTIONS.inferences.title)}</h4></div>
+          <h4>${esc(CONCLUSION_SECTIONS.inferences.title)}</h4>
           <p class="conclusion__note">${esc(CONCLUSION_SECTIONS.inferences.note)}</p>
           ${list(m.inferences, 'inferences')}
         </div>
         <div class="conclusion conclusion--unknowns">
-          <div class="conclusion__hd"><span class="ico" aria-hidden="true">${ICONS.question}</span><h4>${esc(CONCLUSION_SECTIONS.unknowns.title)}</h4></div>
+          <h4>${esc(CONCLUSION_SECTIONS.unknowns.title)}</h4>
           <p class="conclusion__note">${esc(CONCLUSION_SECTIONS.unknowns.note)}</p>
           ${list(m.unknowns, 'unknowns')}
         </div>
@@ -415,7 +403,7 @@ function renderComparison(view) {
         </div>
         <div class="viz__row viz__row--sub">
           <span class="viz__label">本地证据</span>
-          <span class="viz__track"><i class="viz__fill${local ? '' : ' viz__fill--muted'}" style="width:${local ? Math.min(100, local * 25) : 2}%"></i></span>
+          <span class="viz__track"><i class="viz__fill viz__fill--local${local ? '' : ' viz__fill--muted'}" style="width:${local ? Math.min(100, local * 25) : 2}%"></i></span>
           <span class="viz__num">${local}</span>
         </div>`;
     })
@@ -429,51 +417,46 @@ function renderComparison(view) {
       ${rows}
       <div class="viz__legend">
         <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
-        <span><i style="background:#94a8b8"></i>本地来源条（1 条 = 25%，0 条显示灰点）</span>
+        <span><i style="background:var(--a-light)"></i>本地来源条（1 条 = 25%，浅蓝）</span>
+        <span><i style="background:#94a8b8"></i>本地来源为 0（灰点，表示无数据）</span>
       </div>
     </section>`;
 }
 /* ------------------------------ 整页 ------------------------------ */
 export function renderReport(view) {
     if (!view.markets.length) {
-        return `<main class="report">
-      ${renderBadge(view.badge)}
-      <section class="empty" data-empty="true">
-        <div class="empty__scene" aria-hidden="true">
-          <div class="empty__lens"></div>
-          <span class="empty__lens-ico">${ICONS.magnifier}</span>
-          <span class="empty__buddy"><img src="${mascotBase()}kanshan-idle-still.png" alt="" width="72" height="72" loading="lazy"></span>
-        </div>
-        <h2 class="empty__title">这次侦察没有找到足够的线索</h2>
-        <p class="empty__desc">${esc(REPORT.emptyResult)}</p>
-        <div class="empty__actions">
-          <button type="button" data-action="error-restart">重新开始侦察</button>
-        </div>
-      </section>
-    </main>`;
+        return `<main class="report">${renderBadge(view.badge)}<p class="alert">${esc(REPORT.emptyResult)}</p></main>`;
     }
     const cards = view.markets.map((m, i) => renderMarket(m, i)).join('');
+    const isLive = view.data_source === 'live_official_search';
     return `
     <main class="report">
       ${renderBadge(view.badge)}
       <header class="report__head">
-        <h1>${esc(view.product.name)}</h1>
-        <p class="muted">${esc(view.product.description)}</p>
-        <p class="muted">${esc(view.product.price ?? GLOBAL.noData)}　生成时间 ${esc(fmtTime(view.generated_at))}（北京时间）${view.data_source === 'live_official_search'
-        ? '　<span class="chip chip--live">本次为实时检索</span>'
-        : ''}</p>
+        <div class="report__head-main">
+          <p class="report__eyebrow">Recon report · 出海侦察报告</p>
+          <h1>${esc(view.product.name)}</h1>
+          <p class="report__desc">${esc(view.product.description)}</p>
+        </div>
+        <dl class="report__meta">
+          <div><dt>售价</dt><dd>${esc(view.product.price ?? GLOBAL.noData)}</dd></div>
+          <div><dt>生成时间</dt><dd>${esc(fmtTime(view.generated_at))}<span class="report__tz">北京时间</span></dd></div>
+          <div><dt>数据来源</dt><dd>${isLive
+        ? '<span class="chip chip--live">本次为实时检索</span>'
+        : esc(view.badge.kind === 'snapshot' ? '离线快照' : '示例数据')}</dd></div>
+        </dl>
       </header>
-      <div class="report__tools">
-        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
-        <button type="button" class="btn--ghost" data-action="copy-zhihu">生成知乎草稿</button>
-        <span class="muted">打印可另存 PDF；草稿可直接粘贴到知乎回答/文章</span>
-      </div>
       ${renderReportNav(view)}
       ${renderRecommendation(view)}
       ${renderComparison(view)}
       <section class="markets" data-count="${view.markets.length}">${cards}</section>
       ${renderNotRecommended(view)}
       ${renderActionPlan(view)}
+      <div class="report__tools report__tools--end">
+        <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
+        <button type="button" class="btn--ghost" data-action="copy-zhihu">生成知乎草稿</button>
+        <span class="muted">打印可另存 PDF；草稿可直接粘贴到知乎回答/文章</span>
+      </div>
       <footer class="report__foot"><p>${esc(view.disclaimer ?? GLOBAL.footerDisclaimer)}</p></footer>
     </main>`;
 }
