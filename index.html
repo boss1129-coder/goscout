@@ -5,34 +5,126 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GoScout · AI 出海市场侦察兵</title>
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<meta name="theme-color" content="#2458c9">
 <meta name="description" content="输入一个产品，AI 去找公开证据，告诉你第一站该试哪个海外市场。">
+<meta name="theme-color" content="#2458c9">
 <style>
-  /* 首屏基础样式，组件样式由 css.ts 注入，避免白屏闪动 */
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: #fbfbfa;
-    color: #1b1f24;
-    font: 15px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  :root{
+    --night:#070c18;--night-2:#0b1426;--night-3:#101c34;
+    --radar:#4aa8ff;--radar-line:rgba(74,168,255,.26);
+    --a:#2458c9;--a-deep:#1b3f94;
+    --on-night:#e8eefa;--on-night-dim:#9aabc9;--on-night-faint:#6b7d9c;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,monospace;
   }
-  #app { min-height: 100vh; }
-  .boot { max-width: 680px; margin: 0 auto; padding: 80px 20px; color: #6b7280; }
-  .toast {
-    position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(12px);
-    background: #1b1f24; color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 8px;
-    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 90;
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;min-height:100%;
+    background:radial-gradient(120% 120% at 50% -10%,var(--night-3) 0%,var(--night-2) 42%,var(--night) 100%);
+    color:var(--on-night);
+    font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    -webkit-font-smoothing:antialiased;
   }
-  .toast--on { opacity: 1; transform: translateX(-50%) translateY(0); }
-  noscript { display: block; padding: 24px 20px; color: #8a3b12; }
+  /* 淡网格背景，向四周淡出 */
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;
+    background-image:
+      linear-gradient(rgba(74,168,255,.05) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(74,168,255,.05) 1px,transparent 1px);
+    background-size:56px 56px;
+    -webkit-mask-image:radial-gradient(circle at 50% 38%,#000 0%,transparent 70%);
+            mask-image:radial-gradient(circle at 50% 38%,#000 0%,transparent 70%);}
+  main{position:relative;z-index:1;width:100%;max-width:560px;padding:56px 24px;text-align:center}
+
+  /* 看山 logo + 雷达环 */
+  .badge{position:relative;width:184px;height:184px;margin:0 auto 26px;
+    display:flex;align-items:center;justify-content:center}
+  .badge::before{content:"";position:absolute;inset:0;border-radius:50%;
+    background-image:
+      radial-gradient(circle at 50% 50%,transparent 46px,var(--radar-line) 47px,transparent 48px),
+      radial-gradient(circle at 50% 50%,transparent 68px,rgba(74,168,255,.14) 69px,transparent 70px),
+      radial-gradient(circle at 50% 50%,transparent 90px,rgba(74,168,255,.10) 91px,transparent 92px);}
+  .badge::after{content:"";position:absolute;inset:-8px;border-radius:50%;
+    background:conic-gradient(from 0deg,rgba(74,168,255,0) 0deg,rgba(74,168,255,.24) 300deg,rgba(74,168,255,0) 360deg);
+    -webkit-mask:radial-gradient(circle,transparent 61%,#000 62%);
+            mask:radial-gradient(circle,transparent 61%,#000 62%);
+    animation:sweep 9s linear infinite}
+  @keyframes sweep{to{transform:rotate(360deg)}}
+  .badge img{position:relative;z-index:2;width:132px;height:132px;object-fit:contain;
+    filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+
+  .brand{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--radar);margin:0 0 12px;display:inline-flex;align-items:center;gap:9px}
+  .brand i{width:7px;height:7px;border-radius:50%;background:var(--radar);
+    box-shadow:0 0 0 0 rgba(74,168,255,.6);animation:blip 2.6s ease-out infinite}
+  @keyframes blip{0%{box-shadow:0 0 0 0 rgba(74,168,255,.6)}70%{box-shadow:0 0 0 11px rgba(74,168,255,0)}100%{box-shadow:0 0 0 0 rgba(74,168,255,0)}}
+
+  h1{font-size:clamp(34px,6vw,48px);line-height:1.1;margin:0 0 6px;font-weight:750;letter-spacing:-.035em}
+  .tag{color:var(--on-night-dim);font-size:15px;margin:0 0 22px;letter-spacing:.01em}
+  .lead{color:#c9daf2;font-size:16px;margin:0 auto 8px;max-width:30em}
+  .sub{color:var(--on-night-faint);font-size:13px;margin:0 auto 32px;max-width:32em}
+
+  .cta{display:inline-flex;align-items:center;gap:10px;padding:15px 36px;border-radius:12px;
+    background:linear-gradient(180deg,#2f6be6,#2458c9);color:#fff;font-size:16px;font-weight:700;
+    text-decoration:none;box-shadow:0 12px 30px -10px rgba(36,88,201,.7);
+    transition:transform .16s,box-shadow .16s,background .16s}
+  .cta:hover{background:linear-gradient(180deg,#3574f0,#2a63db);transform:translateY(-1px);
+    box-shadow:0 16px 36px -10px rgba(36,88,201,.85)}
+  .cta:active{transform:translateY(1px)}
+  .cta .arrow{transition:transform .16s}
+  .cta:hover .arrow{transform:translateX(3px)}
+  .cta:focus-visible{outline:2px solid #8fb6ff;outline-offset:3px}
+
+  .more{margin:26px 0 0;display:flex;gap:20px;justify-content:center;flex-wrap:wrap;font-size:13px}
+  .more a{color:var(--on-night-dim);text-decoration:none;
+    border-bottom:1px solid rgba(154,171,201,.35);padding-bottom:1px;transition:color .16s,border-color .16s}
+  .more a:hover{color:var(--on-night);border-bottom-color:var(--radar)}
+  .more a:focus-visible{outline:2px solid #8fb6ff;outline-offset:2px;border-radius:2px}
+
+  .foot{margin:42px 0 0;font-size:11px;color:var(--on-night-faint);
+    font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+
+  @media(max-width:520px){
+    main{padding:44px 20px}
+    .badge{width:150px;height:150px}
+    .badge img{width:106px;height:106px}
+    .cta{width:100%;justify-content:center}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .badge::after{animation:none}
+    .brand i{animation:none}
+  }
 </style>
 </head>
 <body>
-<noscript>本工具需要启用 JavaScript 才能运行。</noscript>
-<div id="app">
-  <div class="boot">正在加载 GoScout…</div>
-</div>
-<script type="module" src="./dist/app/main.js?v=1206final"></script>
+<main>
+  <div class="badge"><img src="assets/kanshan/kanshan-still.png" alt="刘看山侦察搭档" width="132" height="132"></div>
+  <p class="brand"><i aria-hidden="true"></i>AI × 出海 · 市场侦察</p>
+  <h1>GoScout</h1>
+  <p class="tag">AI 出海市场侦察兵</p>
+  <p class="lead">输入一个产品，AI 去找公开证据，告诉你第一站该试哪个海外市场。</p>
+  <p class="sub">不替你保证出海成功，只让第一次市场筛选更快、更透明、更有依据。</p>
+  <a class="cta" href="app.html">开始侦察 <span class="arrow" aria-hidden="true">→</span></a>
+  <p class="more">
+    <a href="live-search.html">打开现场检索</a>
+    <a href="docs/GoScout_产品说明计划书.pdf" target="_blank" rel="noopener noreferrer">产品说明</a>
+  </p>
+  <p class="foot">Liu Kanshan × GoScout · Recon Unit</p>
+</main>
+<script>
+  // 兼容平台分享链接：保留 sharecode 等参数，但不自动跳过启动主页。
+  // 用户点「开始侦察」进入 app.html 时，参数会一路带过去。
+  (function () {
+    var q = location.search || '';
+    if (!q || q.length < 2) return;
+    Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function (a) {
+      var href = a.getAttribute('href') || '';
+      if (!href || /^(https?:|mailto:|#)/i.test(href)) return;
+      var hashAt = href.indexOf('#');
+      var hash = hashAt >= 0 ? href.slice(hashAt) : '';
+      var base = hashAt >= 0 ? href.slice(0, hashAt) : href;
+      a.setAttribute('href', base + (base.indexOf('?') >= 0 ? '&' : '?') + q.slice(1) + hash);
+    });
+  })();
+</script>
 </body>
 </html>
