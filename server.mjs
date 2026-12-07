@@ -1080,7 +1080,28 @@ const json = (res, code, obj, extra = {}) => {
 
 /* ------------------------------ 路由 ------------------------------ */
 
-const server = http.createServer(async (req, res) => {
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason?.stack || reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err?.stack || err);
+});
+
+const server = http.createServer((req, res) => {
+  Promise.resolve(handleRequest(req, res)).catch((err) => {
+    console.error('[request] unhandled', err?.stack || err);
+    try {
+      if (!res.headersSent) json(res, 500, { ok: false, error: 'INTERNAL_ERROR' });
+      else if (!res.writableEnded) res.end();
+    } catch { /* 响应已断开，忽略 */ }
+  });
+});
+
+server.on('clientError', (err, socket) => {
+  try { socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); } catch { /* ignore */ }
+});
+
+async function handleRequest(req, res) {
   let pathname;
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -1511,7 +1532,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   await serveStatic(pathname, req, res);
-});
+}
 
 // 定期清理过期任务，避免内存增长
 setInterval(() => {
