@@ -32,8 +32,53 @@ import { collectLocalSourcesVerbose, localSourceStatus } from './local_sources.m
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const SECRET = process.env.ZHIHU_ACCESS_SECRET || '';
-const BASE = 'https://developer.zhihu.com';
+const SECRET_POOL = [
+  process.env.ZHIHU_ACCESS_SECRET,
+  process.env.ZHIHU_ACCESS_SECRET_2,
+  process.env.ZHIHU_ACCESS_SECRET_3,
+  process.env.ZHIHU_ACCESS_SECRET_4,
+  process.env.ZHIHU_ACCESS_SECRET_5,
+].map((k) => String(k || '').trim()).filter(Boolean);
+const SECRET = SECRET_POOL[0] || '';
+
+// 多 key 状态：429/30001 冷却 60 秒，20001/401/403 冷却 10 分钟。
+// pickZhihuKey 只选冷却结束的 key；全部冷却时抛 ALL_KEYS_EXHAUSTED，绝不再发请求。
+const keyCooldownUntil = new Array(SECRET_POOL.length).fill(0);
+let secretCursor = 0;
+function pickZhihuKey() {
+  const now = Date.now();
+  for (let i = 0; i < SECRET_POOL.length; i += 1) {
+    const idx = (secretCursor + i) % SECRET_POOL.length;
+    if (keyCooldownUntil[idx] <= now) {
+      secretCursor = (idx + 1) % SECRET_POOL.length;
+      return { index: idx, key: SECRET_POOL[idx] };
+    }
+  }
+  throw new Error('ALL_KEYS_EXHAUSTED');
+}
+function cooldownZhihuKey(index, ms) {
+  keyCooldownUntil[index] = Date.now() + ms;
+}
+function keyAuthHeaders(key) {
+  return {
+    Authorization: `Bearer ${key}`,
+    'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+    'Content-Type': 'application/json',
+  };
+}
+
+function keyFailure(err) {
+  const msg = String(err?.message || err);
+  const exhausted = /ALL_KEYS_EXHAUSTED|MODEL_HTTP_429|ZHIHU_HTTP_429|ZHIHU_CODE_30001|ZHIHU_CODE_20001|MODEL_CODE_30001|MODEL_CODE_20001/.test(msg);
+  return {
+    msg,
+    exhausted,
+    error: exhausted ? 'SEARCH_UNAVAILABLE' : msg.slice(0, 120),
+    message: exhausted ? '所有知乎 Key 额度已用完或暂时不可用，请稍后再试。' : '',
+  };
+}
+
+const BASE = process.env.ZHIHU_API_BASE || 'https://developer.zhihu.com';
 
 /* ---- 识图：智谱 GLM-4V-Flash（12/05 后端组员 B 提交，合并进主线）----
  * Key 只从环境变量 GLM_API_KEY 读，不落盘、不回显、不进前端。
@@ -245,26 +290,32 @@ function throttle(task) {
 async function zhihuGet(path, params) {
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params || {})) url.searchParams.set(k, String(v));
-
-  const once = async () => {
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${SECRET}`,
-        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
-        'Content-Type': 'application/json',
-      },
-    });
+  let lastErr;
+  // 有界尝试：每个可用 key 最多用一次；全部冷却则立即失败。
+  for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
+    const picked = pickZhihuKey();
+    const res = await throttle(() => fetch(url, { headers: keyAuthHeaders(picked.key) }));
+    if (res.status === 429) {
+      cooldownZhihuKey(picked.index, 60_000);
+      lastErr = new Error('ZHIHU_HTTP_429');
+      continue;
+    }
     if (!res.ok) throw new Error(`ZHIHU_HTTP_${res.status}`);
-    return res.json();
-  };
-
-  let raw = await throttle(once);
-  for (let attempt = 1; attempt <= 2 && raw.Code === 30001; attempt += 1) {
-    await new Promise((r) => setTimeout(r, 1500 * attempt));
-    raw = await throttle(once);
+    const raw = await res.json();
+    if (raw.Code === 30001) {
+      cooldownZhihuKey(picked.index, 60_000);
+      lastErr = new Error('ZHIHU_CODE_30001');
+      continue;
+    }
+    if (raw.Code === 20001) {
+      cooldownZhihuKey(picked.index, 600_000);
+      lastErr = new Error('ZHIHU_CODE_20001');
+      continue;
+    }
+    if (raw.Code !== 0) throw new Error(`ZHIHU_CODE_${raw.Code}`);
+    return raw;
   }
-  if (raw.Code !== 0) throw new Error(`ZHIHU_CODE_${raw.Code}`);
-  return raw;
+  throw lastErr || new Error('ALL_KEYS_EXHAUSTED');
 }
 
 async function searchZhihu(query, count = 6) {
@@ -325,27 +376,37 @@ async function askModel(prompt, model = 'zhida-fast-1p5', timeoutMs = 90_000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${SECRET}`,
-        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        messages: [
-          { role: 'system', content: '你是严谨的出海市场分析助手，只输出合法 JSON，不输出任何解释或代码块标记。' },
-          { role: 'user', content: prompt },
-        ],
-      }),
-      signal: ctrl.signal,
-    }));
-    if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
-    const data = await res.json();
-    const text = data?.choices?.[0]?.message?.content || '';
-    return text;
+    let lastErr;
+    for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
+      const picked = pickZhihuKey();
+      const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
+        method: 'POST',
+        headers: keyAuthHeaders(picked.key),
+        body: JSON.stringify({
+          model,
+          stream: false,
+          messages: [
+            { role: 'system', content: '你是严谨的出海市场分析助手，只输出合法 JSON，不输出任何解释或代码块标记。' },
+            { role: 'user', content: prompt },
+          ],
+        }),
+        signal: ctrl.signal,
+      }));
+      if (res.status === 429 || res.status === 401 || res.status === 403) {
+        cooldownZhihuKey(picked.index, res.status === 429 ? 60_000 : 600_000);
+        lastErr = new Error(`MODEL_HTTP_${res.status}`);
+        continue;
+      }
+      if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
+      const data = await res.json();
+      if (data?.Code === 30001 || data?.Code === 20001) {
+        cooldownZhihuKey(picked.index, data.Code === 30001 ? 60_000 : 600_000);
+        lastErr = new Error(`MODEL_CODE_${data.Code}`);
+        continue;
+      }
+      return data?.choices?.[0]?.message?.content || '';
+    }
+    throw lastErr || new Error('ALL_KEYS_EXHAUSTED');
   } finally {
     clearTimeout(timer);
   }
@@ -359,26 +420,34 @@ async function askChat(messages, system, timeoutMs = 60_000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${SECRET}`,
-        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'zhida-fast-1p5',
-        stream: false,
-        messages: [
-          { role: 'system', content: system },
-          ...messages,
-        ],
-      }),
-      signal: ctrl.signal,
-    }));
-    if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
-    const data = await res.json();
-    return String(data?.choices?.[0]?.message?.content || '').trim();
+    let lastErr;
+    for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
+      const picked = pickZhihuKey();
+      const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
+        method: 'POST',
+        headers: keyAuthHeaders(picked.key),
+        body: JSON.stringify({
+          model: 'zhida-fast-1p5',
+          stream: false,
+          messages: [{ role: 'system', content: system }, ...messages],
+        }),
+        signal: ctrl.signal,
+      }));
+      if (res.status === 429 || res.status === 401 || res.status === 403) {
+        cooldownZhihuKey(picked.index, res.status === 429 ? 60_000 : 600_000);
+        lastErr = new Error(`MODEL_HTTP_${res.status}`);
+        continue;
+      }
+      if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
+      const data = await res.json();
+      if (data?.Code === 30001 || data?.Code === 20001) {
+        cooldownZhihuKey(picked.index, data.Code === 30001 ? 60_000 : 600_000);
+        lastErr = new Error(`MODEL_CODE_${data.Code}`);
+        continue;
+      }
+      return String(data?.choices?.[0]?.message?.content || '').trim();
+    }
+    throw lastErr || new Error('ALL_KEYS_EXHAUSTED');
   } finally {
     clearTimeout(timer);
   }
@@ -394,22 +463,30 @@ async function askChatStream(messages, system, onDelta, timeoutMs = 60_000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let full = '';
+  let res;
   try {
-    const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${SECRET}`,
-        'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'zhida-fast-1p5',
-        stream: true,
-        messages: [{ role: 'system', content: system }, ...messages],
-      }),
-      signal: ctrl.signal,
-    }));
-    if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
+    let lastErr;
+    for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
+      const picked = pickZhihuKey();
+      res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
+        method: 'POST',
+        headers: keyAuthHeaders(picked.key),
+        body: JSON.stringify({
+          model: 'zhida-fast-1p5',
+          stream: true,
+          messages: [{ role: 'system', content: system }, ...messages],
+        }),
+        signal: ctrl.signal,
+      }));
+      if (res.status === 429 || res.status === 401 || res.status === 403) {
+        cooldownZhihuKey(picked.index, res.status === 429 ? 60_000 : 600_000);
+        lastErr = new Error(`MODEL_HTTP_${res.status}`);
+        continue;
+      }
+      if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
+      break;
+    }
+    if (!res || !res.ok) throw lastErr || new Error('ALL_KEYS_EXHAUSTED');
     if (!res.body) throw new Error('NO_STREAM_BODY');
 
     const decoder = new TextDecoder('utf-8');
@@ -949,6 +1026,7 @@ function progressPayload(product, job) {
 
 function failurePayload(product, job) {
   const timeout = /abort|timeout/i.test(job.error || '');
+  const exhausted = /ALL_KEYS_EXHAUSTED|MODEL_HTTP_429|ZHIHU_HTTP_429|ZHIHU_CODE_30001|ZHIHU_CODE_20001/.test(job.error || '');
   const limited = /30001/.test(job.error || '');
   const code = timeout ? 'MODEL_TIMEOUT' : limited ? 'RATE_LIMITED' : 'SEARCH_UNAVAILABLE';
   return {
@@ -968,7 +1046,9 @@ function failurePayload(product, job) {
           ? '分析超时，已中断。可以重试一次。'
           : code === 'RATE_LIMITED'
             ? '请求过于频繁，稍等几秒后会恢复。可以重试。'
-            : '当前无法完成实时证据检索。可以重试，或查看示例报告了解完整流程。',
+            : exhausted
+              ? '所有知乎 Key 额度已用完或暂时不可用，请稍后再试；也可以查看示例报告了解完整流程。'
+              : '当前无法完成实时证据检索。可以重试，或查看示例报告了解完整流程。',
       retryable: true,
     },
     product: { name: product.name, description: product.description },
@@ -1102,9 +1182,10 @@ server.on('clientError', (err, socket) => {
 });
 
 async function handleRequest(req, res) {
+  let url;
   let pathname;
   try {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     pathname = decodeURIComponent(url.pathname);
   } catch {
     res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -1127,6 +1208,7 @@ async function handleRequest(req, res) {
     json(res, 200, {
       ok: true,
       secretConfigured: Boolean(SECRET),
+      keyPoolSize: SECRET_POOL.length,
       analyze: true,
       chatConfigured: Boolean(SECRET),
       // 前端据此决定上传区提示；未配置时识图优雅降级，手填流程不受影响
@@ -1189,7 +1271,8 @@ async function handleRequest(req, res) {
       const body = await searchGlobal(q, count);
       json(res, 200, body);
     } catch (err) {
-      json(res, 502, { ok: false, error: String(err.message || err) });
+      const f = keyFailure(err);
+      json(res, 502, { ok: false, error: f.error, ...(f.message ? { message: f.message } : {}) });
     }
     return;
   }
@@ -1255,7 +1338,8 @@ async function handleRequest(req, res) {
         note: '市场级贸易 / 法规背景，非产品级价格与用户反馈',
       });
     } catch (err) {
-      json(res, 502, { ok: false, error: String(err.message || err) });
+      const f = keyFailure(err);
+      json(res, 502, { ok: false, error: f.error, ...(f.message ? { message: f.message } : {}) });
     }
     return;
   }
@@ -1304,7 +1388,8 @@ async function handleRequest(req, res) {
       }
       json(res, 200, copy);
     } catch (err) {
-      json(res, 502, { ok: false, error: String(err.message || err) });
+      const f = keyFailure(err);
+      json(res, 502, { ok: false, error: f.error, ...(f.message ? { message: f.message } : {}) });
     }
     return;
   }
@@ -1411,8 +1496,8 @@ async function handleRequest(req, res) {
         const full = await askChatStream(finalMessages, system, (delta) => push({ delta }), 60_000);
         push({ done: true, full });
       } catch (err) {
-        const msg = String(err?.message || err);
-        push({ error: msg.includes('MODEL_HTTP_429') ? 'RATE_LIMITED' : 'STREAM_FAILED', message: msg.slice(0, 120) });
+        const f = keyFailure(err);
+        push({ error: f.exhausted ? 'SEARCH_UNAVAILABLE' : (f.msg.includes('MODEL_HTTP_429') ? 'RATE_LIMITED' : 'STREAM_FAILED'), message: f.message || f.msg.slice(0, 120) });
       }
       return res.end();
     }
@@ -1423,8 +1508,8 @@ async function handleRequest(req, res) {
       if (!reply) return json(res, 502, { ok: false, error: 'MODEL_BAD_OUTPUT' });
       json(res, 200, { ok: true, reply });
     } catch (err) {
-      const msg = String(err?.message || err);
-      json(res, msg.includes('MODEL_HTTP_429') ? 429 : 502, { ok: false, error: msg.slice(0, 120) });
+      const f = keyFailure(err);
+      json(res, f.exhausted ? 502 : (f.msg.includes('MODEL_HTTP_429') ? 429 : 502), { ok: false, error: f.error, ...(f.message ? { message: f.message } : {}) });
     }
     return;
   }
