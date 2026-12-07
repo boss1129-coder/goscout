@@ -142,15 +142,15 @@
   // 兼容平台分享链接：保留 sharecode 等参数，但不自动跳过启动主页。
   // 用户点「开始侦察」进入 app.html 时，参数会一路带过去。
   (function () {
-    var q = location.search || '';
-    if (!q || q.length < 2) return;
+    var sc = new URLSearchParams(location.search || '').get('sharecode');
+    if (!sc) return;
     Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function (a) {
       var href = a.getAttribute('href') || '';
       if (!href || /^(https?:|mailto:|#)/i.test(href)) return;
       var hashAt = href.indexOf('#');
       var hash = hashAt >= 0 ? href.slice(hashAt) : '';
       var base = hashAt >= 0 ? href.slice(0, hashAt) : href;
-      a.setAttribute('href', base + (base.indexOf('?') >= 0 ? '&' : '?') + q.slice(1) + hash);
+      a.setAttribute('href', base + (base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(sc) + hash);
     });
   })();
 </script>

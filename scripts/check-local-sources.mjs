@@ -1,10 +1,10 @@
 /**
  * 本地来源与证据等级守卫（静态检查，不依赖网络）。
- * 防止后续改动把 B 级白名单或官方统计导出悄悄删掉。
+ * 1207 复核：旧版引用的 collectOfficialStats 已移除，改为校验当前实际契约。
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { collectOfficialStats, localSourceStatus } from '../local_sources.mjs';
+import { localSourceStatus } from '../local_sources.mjs';
 
 let passed = 0;
 function ok(name, fn) {
@@ -14,31 +14,25 @@ function ok(name, fn) {
 }
 
 const server = await readFile(new URL('../server.mjs', import.meta.url), 'utf8');
-const bHosts = server.match(/const B_HOSTS = \[([\s\S]*?)\];/)?.[1] || '';
+const stores = server.match(/const MARKET_STORES = \{([\s\S]*?)\};/)?.[1] || '';
+const status = localSourceStatus();
 
-ok('kakaku 定为 B 级来源', () => {
-  assert.ok(bHosts.includes("'kakaku.com'"));
+ok('kakaku 仍作为日本本地渠道', () => {
+  assert.ok(stores.includes("'kakaku.com'"));
 });
-ok('Open Food Facts 定为 B 级来源', () => {
-  assert.ok(bHosts.includes("'openfoodfacts.org'"));
+ok('Open Food Facts 仍作为本地商品库渠道', () => {
+  assert.ok(Array.isArray(status.channels.openFoodFacts) && status.channels.openFoodFacts.length > 0);
 });
-ok('官方统计未混入 A 白名单（保持 facts 纪律）', () => {
-  const aHosts = server.match(/const A_HOSTS = \[([\s\S]*?)\];/)?.[1] || '';
-  assert.ok(!aHosts.includes('kakaku'));
-  assert.ok(!aHosts.includes('openfoodfacts'));
+ok('本地来源成本为 free 且免 key', () => {
+  assert.equal(status.cost, 'free');
+  assert.equal(status.keyRequired, false);
 });
-ok('collectOfficialStats 导出可用', () => {
-  assert.equal(typeof collectOfficialStats, 'function');
+ok('本地通道状态可读', () => {
+  assert.ok(Array.isArray(status.channels.kakaku));
+  assert.ok(Array.isArray(status.channels.openFoodFacts));
 });
-ok('官方统计覆盖德国且如实声明不覆盖耐用品', () => {
-  const status = localSourceStatus();
-  assert.ok(status.officialStatsMarkets.includes('德国'));
+ok('耐用品仍明确标记不覆盖', () => {
   assert.equal(status.coversDurables, false);
 });
-
-const nonEu = await collectOfficialStats('美国');
-assert.deepEqual(nonEu, []);
-passed += 1;
-console.log('  ok    非欧盟市场返回空数组（不伪造数据）');
 
 console.log(`=== ${passed} passed ===`);

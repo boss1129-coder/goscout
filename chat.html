@@ -180,7 +180,7 @@
 
   // 把 ReportView 压成给模型的事实摘要：只取结论、数字与证据出处，不塞整份 JSON。
   function summarize(r){
-    if(!r || !Array.isArray(r.markets) || !r.markets.length) return '';
+    if(!r || !r.product || typeof r.product !== 'object' || !Array.isArray(r.markets) || !r.markets.length) return '';
     var L = [];
     L.push('产品：' + (r.product.name||'') + (r.product.description ? '；' + r.product.description : ''));
     if(r.product.price) L.push('售价：' + r.product.price);
@@ -225,7 +225,7 @@
       var raw = sessionStorage.getItem('goscout.chat.report');
       reportMeta = raw ? JSON.parse(raw) : null;
     }catch(e){ reportMeta = null; }
-    reportText = summarize(reportMeta);
+    try { reportText = summarize(reportMeta); } catch (e) { reportMeta = null; reportText = ''; }
 
     var t = document.getElementById('ctxTitle');
     var m = document.getElementById('ctxMeta');
@@ -456,15 +456,15 @@
 
   // 站内链接（返回报告）也要带上 sharecode，防止「链接不完整」。
   (function(){
-    var q = location.search || '';
-    if (!q || q.length < 2) return;
+    var sc = new URLSearchParams(location.search || '').get('sharecode');
+    if (!sc) return;
     Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function(a){
       var href = a.getAttribute('href') || '';
       if (!href || /^(https?:|mailto:|#)/i.test(href)) return;
       var hashAt = href.indexOf('#');
       var hash = hashAt >= 0 ? href.slice(hashAt) : '';
       var base = hashAt >= 0 ? href.slice(0, hashAt) : href;
-      a.setAttribute('href', base + (base.indexOf('?') >= 0 ? '&' : '?') + q.slice(1) + hash);
+      a.setAttribute('href', base + (base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(sc) + hash);
     });
   })();
 

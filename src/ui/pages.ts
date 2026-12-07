@@ -50,7 +50,9 @@ export function validateHome(p: Partial<Product>): { field: string; message: str
   if (!p.name || !p.name.trim()) errs.push({ field: 'name', message: HOME.validation.nameEmpty });
   if (!p.description || !p.description.trim())
     errs.push({ field: 'description', message: HOME.validation.descriptionEmpty });
-  if ((p.name?.length ?? 0) > INPUT_MAX_LENGTH || (p.description?.length ?? 0) > INPUT_MAX_LENGTH)
+  if ((p.name?.length ?? 0) > INPUT_MAX_LENGTH)
+    errs.push({ field: 'name', message: HOME.validation.tooLong });
+  if ((p.description?.length ?? 0) > INPUT_MAX_LENGTH)
     errs.push({ field: 'description', message: HOME.validation.tooLong });
   return errs;
 }

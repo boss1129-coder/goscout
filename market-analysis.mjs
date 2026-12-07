@@ -44,7 +44,12 @@ export function describeProduct(product) {
 }
 
 export function pickMarkets(product) {
-  const explicit = [...new Set((product.considered_markets || []).map(resolveMarket).filter(Boolean))].slice(0, 3);
+  const seenCodes = new Set();
+  const explicit = (product.considered_markets || []).map(resolveMarket).filter(m => {
+    if (!m || seenCodes.has(m.code)) return false;
+    seenCodes.add(m.code);
+    return true;
+  }).slice(0, 3);
   const markets = explicit.map(market => ({ ...market, selection_reason: '团队指定' }));
   const { routes } = describeProduct(product);
   if (product.auto_markets && markets.length < 3 && routes.length) {

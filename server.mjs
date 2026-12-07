@@ -741,7 +741,7 @@ async function runAnalysis(jobId, product) {
     }
 
     setStage('evidence_ready', 4, `${withEvidence.reduce((n, m) => n + m.evidence.length, 0)} 条来源`);
-    const parsed = parseJsonLoose(await askModel(buildPrompt(product, withEvidence)));
+    const parsed = parseJsonLoose(await askModel(buildPrompt(product, withEvidence))) ?? {};
     setStage('compared', 5);
 
     const modelMarkets = Array.isArray(parsed.markets) ? parsed.markets : [];
@@ -912,9 +912,14 @@ async function runAnalysis(jobId, product) {
     job.result = result;
     job.done = true;
     setStage('done', 6);
+    // 仅成功结果入缓存，失败任务必须允许原样重试。
+    const cacheKey = createHash('sha256').update(JSON.stringify(product)).digest('hex');
+    analyzeCache.set(cacheKey, { at: Date.now(), jobId });
   } catch (err) {
     job.error = String(err?.message || err);
     job.done = true;
+    const cacheKey = createHash('sha256').update(JSON.stringify(product)).digest('hex');
+    analyzeCache.delete(cacheKey);
     console.error('[analyze] failed:', job.error, err?.stack || '');
   }
 }
@@ -979,6 +984,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.gif': 'image/gif',
   '.png': 'image/png',
@@ -990,7 +996,7 @@ const MIME = {
 };
 
 /* 可 gzip 的文本类资源；图片/PDF 不压（GIF 本身已压缩，再压几乎无收益还费 CPU）。 */
-const TEXT_EXT = new Set(['.html', '.js', '.json', '.css', '.svg', '.md', '.txt']);
+const TEXT_EXT = new Set(['.html', '.js', '.mjs', '.json', '.css', '.svg', '.md', '.txt']);
 
 async function serveStatic(pathname, req, res) {
   const rel = pathname === '/' ? '/index.html' : pathname;
@@ -1052,17 +1058,17 @@ async function serveStatic(pathname, req, res) {
 function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let tooLarge = false;
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
       if (size > limit) {
-        reject(new Error('BODY_TOO_LARGE'));
-        req.destroy();
+        tooLarge = true;
         return;
       }
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => tooLarge ? reject(new Error('BODY_TOO_LARGE')) : resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
 }
@@ -1075,9 +1081,16 @@ const json = (res, code, obj, extra = {}) => {
 /* ------------------------------ 路由 ------------------------------ */
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
-  const pathname = decodeURIComponent(url.pathname);
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
+  let pathname;
+  try {
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ ok: false, error: 'BAD_PATH' }));
+  }
+  const forwarded = process.env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
+  const ip = forwarded || req.socket.remoteAddress || 'unknown';
 
   if (pathname.startsWith('/api/')) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1236,8 +1249,8 @@ const server = http.createServer(async (req, res) => {
     } catch {
       return json(res, 400, { ok: false, error: 'BAD_BODY' });
     }
-    const name = String(body?.name || '').trim();
-    const description = String(body?.description || '').trim();
+    const name = String(body?.name || '').trim().slice(0, 200);
+    const description = String(body?.description || '').trim().slice(0, 2000);
     const marketZh = String(body?.market_zh || body?.market || '').trim();
     if (!name || !description) return json(res, 400, { ok: false, error: 'MISSING_PRODUCT' });
 
@@ -1256,7 +1269,7 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const text = await askModel(prompt, 'zhida-fast-1p5', 60_000);
-      const parsed = parseJsonLoose(text);
+      const parsed = parseJsonLoose(text) ?? {};
       const copy = {
         language: String(parsed.language || langHint).trim(),
         title: String(parsed.title || '').trim(),
@@ -1284,16 +1297,17 @@ const server = http.createServer(async (req, res) => {
       }
       return json(res, 503, { ok: false, error: 'SECRET_NOT_CONFIGURED', message: '报告解读需要先在 my-keys.env 配置知乎 Access Secret。' });
     }
-    if (rateLimited(ip, 'chat', CHAT_RATE_LIMIT)) {
-      if (isStream) return streamError('RATE_LIMITED', '追问太频繁，请稍后再试。');
-      return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '追问太频繁，请稍后再试。' });
-    }
-
     // 流式错误也走 SSE，前端用同一套解析逻辑；非流式沿用 json()。
+    // 注意：必须在限流判断之前定义，否则第 13 次请求会触发 TDZ ReferenceError 并打挂进程。
     const streamError = (code, message) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Error': encodeURIComponent(code) });
       res.end(`data: ${JSON.stringify({ error: code, message })}\n\n`);
     };
+
+    if (rateLimited(ip, 'chat', CHAT_RATE_LIMIT)) {
+      if (isStream) return streamError('RATE_LIMITED', '追问太频繁，请稍后再试。');
+      return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '追问太频繁，请稍后再试。' });
+    }
 
     let body;
     try {
@@ -1366,7 +1380,12 @@ const server = http.createServer(async (req, res) => {
     if (isStream) {
       // SSE：先发头，再逐块推 {delta}，结束推 {done:true}，中途错误推 {error,message}。
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-      const push = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+      let clientClosed = false;
+      res.on('close', () => { clientClosed = true; });
+      const push = (obj) => {
+        if (clientClosed || res.destroyed || res.writableEnded) return;
+        try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch { /* 客户端断开，忽略 */ }
+      };
       try {
         const full = await askChatStream(finalMessages, system, (delta) => push({ delta }), 60_000);
         push({ done: true, full });
@@ -1429,8 +1448,6 @@ const server = http.createServer(async (req, res) => {
     const jobId = `job-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const job = { id: jobId, stage: 'product_parsed', step: 1, detail: '', done: false, result: null, error: null, product, createdAt: Date.now() };
     jobs.set(jobId, job);
-    analyzeCache.set(key, { at: Date.now(), jobId });
-
     void runAnalysis(jobId, product);
 
     json(res, 200, { job_id: jobId });
@@ -1504,6 +1521,12 @@ setInterval(() => {
   }
   for (const [k, v] of analyzeCache) {
     if (now - v.at > ANALYZE_CACHE_TTL) analyzeCache.delete(k);
+  }
+  for (const [k, arr] of hits) {
+    if (!arr.length || now - arr[arr.length - 1] > RATE_WINDOW_MS) hits.delete(k);
+  }
+  for (const [k, v] of searchCache) {
+    if (now - v.at > SEARCH_CACHE_TTL) searchCache.delete(k);
   }
 }, 5 * 60_000).unref?.();
 

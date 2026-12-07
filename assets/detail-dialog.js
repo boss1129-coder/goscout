@@ -67,7 +67,7 @@
       : '本条暂无 AI 解读，以下展示来源原文摘要。';
     var link = d.querySelector('[data-ev-link]');
     var url = src.getAttribute('data-url') || '';
-    if (url) { link.href = url; link.style.display = ''; }
+    if (/^https?:\/\//i.test(url)) { link.href = url; link.style.display = ''; }
     else { link.removeAttribute('href'); link.style.display = 'none'; }
     d.setAttribute('data-open', 'true');
     document.body.style.overflow = 'hidden';

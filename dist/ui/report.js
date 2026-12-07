@@ -14,6 +14,8 @@
  *  - 承诺类词句不得出现（脚本兜底）
  */
 import { ACTION_PLAN, BADGE, CONCLUSION_SECTIONS, COVERAGE, EVIDENCE, GLOBAL, LOCAL_GUIDE_STEPS, LOCAL_OFFICIAL_ENTRIES, REPORT, SCORE_DIMENSIONS, gradeLegend, } from '../copy/index.js';
+/** 只放行 http(s) 链接，避免来源数据被污染为 javascript: 时执行脚本。 */
+const safeUrl = (u) => (/^https?:\/\//i.test(u) ? esc(u) : '#');
 /* ------------------------------ 工具 ------------------------------ */
 /** 所有外部文本一律转义：证据标题、摘要、站点都来自检索结果，属不可信输入。 */
 export function esc(value) {
@@ -198,7 +200,7 @@ function renderEvidenceItem(e, marketIdx, evIdx) {
     <li class="ev" id="${esc(evidenceId(marketIdx, evIdx))}" data-grade="${esc(e.grade)}">
       <div class="ev__head">
         <span class="grade grade--${esc(e.grade === '未知' ? 'unknown' : e.grade)}">${esc(legend.label)}</span>
-        <a class="ev__title" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
+        <a class="ev__title" href="${safeUrl(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>
       </div>
       <p class="ev__site">${esc(EVIDENCE.fieldLabels.site)}：${orNoData(e.site)}</p>
       <p class="ev__snippet">${orNoData(e.snippet)}</p>
@@ -209,7 +211,7 @@ function renderEvidenceItem(e, marketIdx, evIdx) {
       <div class="ev__detail-data" hidden
         data-generated="${detailIsGenerated ? '1' : '0'}"
         data-title="${esc(e.title)}" data-site="${esc(e.site ?? '')}"
-        data-url="${esc(e.url)}" data-grade-label="${esc(legend.label)}"
+        data-url="${safeUrl(e.url)}" data-grade-label="${esc(legend.label)}"
         data-supports="${esc(e.supports ?? '')}">${esc(detailText)}</div>
     </li>`;
 }
