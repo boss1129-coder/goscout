@@ -92,6 +92,12 @@ export function renderHome(state = { product: {}, errors: [] }) {
             ${field('consideredMarkets', `<div class="market-options">${marketSelects}</div>
               <label class="market-auto"><input type="checkbox" name="auto_markets"${p.auto_markets ? ' checked' : ''}> 按产品补选市场</label>
               <p class="field__note">可输入国家或地区，例如巴西、United Arab Emirates，也可点箭头选择常用市场。最多 3 个，留空时默认比较美国、德国、日本。</p>`, '', '04')}
+            ${field('quickMode', `<label class="quick-mode">
+                <input type="checkbox" name="quick_mode"${p.quick_mode ? ' checked' : ''}>
+                <span class="quick-mode__title">${esc(HOME.quickMode.label)}</span>
+              </label>
+              <p class="field__note">${esc(HOME.quickMode.note)}</p>
+              <p class="quick-mode__warn">${esc(HOME.quickMode.warning)}</p>`, 'field--full', '')}
             <div class="field field--full field--upload" data-upload-zone>
               <label for="f-image" class="upload__label">可选：上传图片辅助分析（最多 3 张）</label>
               <div class="upload__pick-row">
@@ -145,7 +151,7 @@ function normalizeStage(status) {
     return (status.stage === 'failed' ? 'searching' : status.stage);
 }
 /** 六段进度条 + 步数说明 + 阶段列表 + 当前检索词。全部由 status 驱动，无定时器。 */
-export function renderResearchingBody(status, detail = '') {
+export function renderResearchingBody(status, detail = '', aiQueries) {
     const stage = normalizeStage(status);
     const step = Math.max(1, Math.min(status.total_steps || STAGE_ORDER.length, status.step || 1));
     const total = status.total_steps || STAGE_ORDER.length;
@@ -170,12 +176,24 @@ export function renderResearchingBody(status, detail = '') {
     const queryLine = detail.trim()
         ? `<p class="rs__query" data-query="true"><span>${esc(RESEARCHING.currentQuery(detail))}</span></p>`
         : '';
+    /**
+     * AI 搜索策略区块（1207 新增）：
+     * 把后端为这个产品专门设计的检索角度展示出来，让评委看见「AI 按产品特性定制检索方向」，
+     * 而不是套一个对所有产品都一样的固定模板。没有 AI 检索词时整块不渲染。
+     */
+    const aiBlock = Array.isArray(aiQueries) && aiQueries.length
+        ? `<section class="rs__ai" data-ai-queries="true">
+        <p class="rs__ai-head"><span class="rs__ai-tag">AI 策略</span>为这个产品追加了 ${aiQueries.length} 个检索角度</p>
+        <ul class="rs__ai-list">${aiQueries.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>
+      </section>`
+        : '';
     return `<div class="rs__bar" role="progressbar" aria-valuenow="${step}"
              aria-valuemin="1" aria-valuemax="${total}">${segs}</div>
         <p class="rs__meta">第 ${step} / ${total} 步 · ${esc(STAGE_TITLES[stage])}</p>
 
         <ol class="rs__stages">${nodes}</ol>
-        ${queryLine}`;
+        ${queryLine}
+        ${aiBlock}`;
 }
 /** 只换吉祥物，不动雷达。stage 决定它的动作。 */
 export function renderResearchingMascot(status) {
@@ -186,7 +204,7 @@ export function renderResearchingMascot(status) {
  * 吉祥物挂在雷达内部，但单独包一层 [data-rs-mascot]：
  * 换吉祥物时只替换这一层的 innerHTML，雷达节点本身不销毁，扫描动画不会重来。
  */
-export function renderResearching(status, detail = '') {
+export function renderResearching(status, detail = '', aiQueries) {
     const stage = normalizeStage(status);
     return `
     <main class="rs" data-rs="true">
@@ -202,7 +220,7 @@ export function renderResearching(status, detail = '') {
             <div class="radar"><span data-rs-mascot="true">${renderMascot(animForStage(stage), { size: 'sm' })}</span></div>
           </div>
         </div>
-        <div data-rs-body="true">${renderResearchingBody(status, detail)}</div>
+        <div data-rs-body="true">${renderResearchingBody(status, detail, aiQueries)}</div>
       </div>
     </main>`;
 }

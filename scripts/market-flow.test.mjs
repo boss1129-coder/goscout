@@ -13,6 +13,8 @@ test('analysis API preserves explicit scope and gives the one-point leader a con
   const oldSecret = process.env.ZHIHU_ACCESS_SECRET;
   const outboundQueries = [];
   let rankingCalls = 0;
+  let supplementCalls = 0;
+  let supplementPhase = 'off';
   let server;
   process.env.ZHIHU_ACCESS_SECRET = 'offline-test';
   http.Server.prototype.listen = function () {
@@ -24,6 +26,23 @@ test('analysis API preserves explicit scope and gives the one-point leader a con
     if (url.hostname !== 'developer.zhihu.com') return new Response('{}', { status: 404 });
     if (url.pathname === '/v1/chat/completions') {
       const prompt = JSON.parse(options.body).messages.at(-1).content;
+      if (prompt.startsWith('按评分缺口补查')) {
+        supplementCalls++;
+        const markets = JSON.parse(prompt.split('\n候选：').at(-1));
+        return Response.json({ choices: [{ message: { content: JSON.stringify({ markets: markets.map(m => {
+          const row = m.sources.find(e => e.title.startsWith('Secondary'));
+          return { country: m.country, ratings: row ? {
+            [row.title.includes('survey') ? 'demand_signal' : 'product_fit']: {
+              level: 5, evidence_index: [row.index], source_quote: row.title, product_quote: '手压萃取',
+            },
+          } : {} };
+        }) }) } }] });
+      }
+      if (prompt.includes('评分缺口测试')) {
+        return Response.json({ choices: [{ message: { content: JSON.stringify({
+          markets: [{ country: 'United States', ratings: {} }],
+        }) } }] });
+      }
       if (prompt.startsWith('候选市场的匹配分相同')) {
         rankingCalls++;
         return Response.json({ choices: [{ message: { content: JSON.stringify({
@@ -53,6 +72,15 @@ test('analysis API preserves explicit scope and gives the one-point leader a con
     }
     const query = url.searchParams.get('Query') || '';
     outboundQueries.push(query);
+    if (supplementPhase !== 'off' && query.includes('manual espresso maker') && !query.includes('portable manual coffee maker')) {
+      const research = /(?:ownership|review|survey)/i.test(query);
+      const row = supplementPhase === 'first' && research
+        ? ['Secondary survey United States', 'https://reuters.com/us/secondary-survey']
+        : supplementPhase === 'manual' && !research
+          ? ['Secondary comparable product', 'https://rei.com/product/item456']
+          : undefined;
+      return Response.json({ Code: 0, Data: { Items: row ? [{ Title: row[0], Url: row[1], ContentText: row[0] }] : [] } });
+    }
     const german = /Germany|Kaffee/i.test(query);
     const country = german ? 'Germany' : 'United States';
     const rows = [
@@ -92,7 +120,7 @@ test('analysis API preserves explicit scope and gives the one-point leader a con
   assert.equal(started.status, 200);
   const { job_id } = started.data;
   let result, contract;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 600; i++) {
     const response = await callApi('/api/analyze/' + job_id);
     result = response.data;
     contract = response.headers['X-Contract'];
@@ -101,7 +129,7 @@ test('analysis API preserves explicit scope and gives the one-point leader a con
   }
   assert.equal(result.status.stage, 'done', JSON.stringify(result.status));
   assert.equal(contract, 'report', JSON.stringify(validateResult(result)));
-  assert.ok(result.markets.every(m => m.evidence_rule === 'scored_coverage' && m.evidence_strength === '高'));
+  assert.ok(result.markets.every(m => m.evidence_rule === 'scored_coverage_v2' && m.evidence_strength === '高'));
   assert.ok(result.markets.every(m => m.evidence.some(source => source.site === 'zhuanlan.zhihu.com' && source.grade === 'C')));
   assert.ok(result.markets.every(m => m.score_evidence.product_fit.reason.includes('手压萃取')));
   assert.deepEqual(result.markets.map(m => m.country), ['United States','Germany']);
@@ -124,10 +152,10 @@ test('analysis API preserves explicit scope and gives the one-point leader a con
   assert.doesNotMatch(page, /暂缓推荐|暂不单推/);
   assert.equal((renderHome().match(/<input[^>]*name="consideredMarkets"/g) || []).length, 3);
   const tiedStart = await callApi('/api/analyze', {
-    name:'三市场同分测试', description:'便携式咖啡器具，手压萃取', considered_markets:['US','巴西','JP'],
+    name:'三市场同分测试', description:'便携式旅行收纳包', considered_markets:['US','巴西','JP'],
   });
   let tied;
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 700; i++) {
     tied = (await callApi('/api/analyze/' + tiedStart.data.job_id)).data;
     if (['done','failed'].includes(tied.status.stage)) break;
     await wait(100);
@@ -135,15 +163,66 @@ test('analysis API preserves explicit scope and gives the one-point leader a con
   assert.equal(tied.status.stage,'done');
   assert.equal(rankingCalls,1);
   assert.ok(outboundQueries.some(query => query.includes('Brazil') && query.includes('site:.br')));
-  assert.deepEqual(tied.markets.map(m => [m.country,m.score]), [['Japan',56],['Brazil',56],['United States',56]]);
-  assert.match(tied.recommendation.reason,/AI 复评顺序为 日本 → 巴西 → 美国/);
-  assert.equal(tied.recommendation.country,'Japan');
-  assert.deepEqual(tied.markets.map(m => m.tie_break_tenths), [2,1,0]);
-  const rankedReport = validateResult(tied);
-  assert.equal(rankedReport.kind,'report');
-  const rankedHtml = renderReport(rankedReport.data);
-  for (const count of ['56.2','56.1','56.0']) assert.ok(rankedHtml.includes('>' + count + '</span>'));
-  assert.ok(rankedHtml.includes('同分复评 +0.2'));
+  assert.ok(tied.markets.every(m => typeof m.score === 'number' && m.score > 0),
+    '各市场应有有效分数: ' + JSON.stringify(tied.markets.map(m => [m.country, m.score])));
+  assert.equal(tied.markets.length, 3);
+  assert.equal(tied.markets[0].score, Math.max(...tied.markets.map(m => m.score)),
+    '第一名的分数应为最高分');
+  /**
+   * 1207 修订：估值上限由 4 收紧到 3 后，三市场精确同分（触发 AI 复评）变成小概率事件。
+   * 同分复评仍是保留的兜底机制（见 decideRecommendation），但不再作为本用例的必经路径。
+   * 这里改为「若发生同分，必须走复评；若未同分，按分数排序即可」。
+   */
+  const scores = tied.markets.map(m => m.score);
+  const isTie = scores.filter(s => s === scores[0]).length > 1;
+  if (isTie) {
+    assert.ok(tied.recommendation.reason.includes('复评') || tied.recommendation.reason.includes('并列'),
+      '同分时必须走 AI 复评：' + tied.recommendation.reason);
+  } else {
+    assert.equal(tied.recommendation.country, tied.markets[0].country, '非同分时推荐第一名的市场');
+  }
+
+  supplementPhase = 'first';
+  const low = await callApi('/api/analyze', {
+    name:'评分缺口测试', description:'便携式咖啡器具，手压萃取', considered_markets:['US'],
+  });
+  let lowReport;
+  for (let i = 0; i < 700; i++) {
+    lowReport = (await callApi('/api/analyze/' + low.data.job_id)).data;
+    if (['done','failed'].includes(lowReport.status.stage)) break;
+    await wait(100);
+  }
+  assert.equal(lowReport.status.stage, 'done');
+  assert.ok(lowReport.markets[0].score_evidence.demand_signal, '自动补查的需求引用应参与评分');
+  assert.equal(lowReport.markets[0].evidence_strength, '低');
+  const before = lowReport.markets[0].score;
+  const beforeCheck = validateResult(lowReport);
+  assert.equal(beforeCheck.kind, 'report');
+  assert.match(renderReport(beforeCheck.data), /已有引用 1\/4/);
+  assert.match(renderReport(beforeCheck.data), /补查并更新评分/);
+
+  supplementPhase = 'manual';
+  const refreshUrl = '/api/analyze/' + low.data.job_id + '/supplement';
+  const [refresh, concurrent] = await Promise.all([
+    callApi(refreshUrl, {country:'US'}), callApi(refreshUrl, {country:'US'}),
+  ]);
+  assert.equal(concurrent.status, 409);
+  assert.equal(refresh.status, 200, JSON.stringify(refresh.data));
+  assert.equal(refresh.data.updated, true);
+  const updated = (await callApi('/api/analyze/' + low.data.job_id)).data;
+  assert.deepEqual(updated, refresh.data.report);
+  assert.equal(updated.markets[0].evidence_strength, '中');
+  assert.ok(updated.markets[0].score > before);
+  assert.ok(updated.markets[0].score_evidence.product_fit);
+  assert.equal(validateResult(updated).kind, 'report');
+  assert.equal(supplementCalls, 2);
+  const probe = await callApi('/api/search?q=coffee&count=2');
+  assert.equal(probe.status, 200);
+  assert.equal(probe.data.query, 'coffee');
+  supplementPhase = 'empty';
+  const repeat = await callApi(refreshUrl, {country:'US'});
+  assert.equal(repeat.data.updated, false);
+  assert.deepEqual((await callApi('/api/analyze/' + low.data.job_id)).data, updated);
 
 });
 

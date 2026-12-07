@@ -17,6 +17,8 @@ export interface AnalyzeInput {
   price?: string;
   considered_markets?: string[];
   auto_markets?: boolean;
+  /** 快速模式：跳过 AI 检索规划与竞品二轮检索，省调用量但证据更少。 */
+  quick_mode?: boolean;
   /**
    * 识图得到、表单装不下的补充信息（材质/规格/认证/场景等）。
    * 由后端分析模型作为辅助参考，优先级低于上面的表单字段；
@@ -33,6 +35,8 @@ export interface Snapshot {
   poll: number;
   /** 本次快照是否为终止态（report / failed / invalid），终止后不再推送。 */
   settled: boolean;
+  /** AI 追加的检索角度（来自后端 X-AI-Queries 响应头），用于研究中页面展示。 */
+  aiQueries?: string[];
 }
 
 export type SnapshotHandler = (snapshot: Snapshot) => void;
@@ -244,12 +248,26 @@ export function createRealSource(options: RealSourceOptions = {}): DataSource {
       let stopped = false;
       let poll = 0;
       let handle: unknown;
+      /** AI 检索词只在首帧下发，这里缓存住供后续快照复用。 */
+      let aiFromHeader: string[] | undefined;
 
-      const emit = (raw: unknown) => {
+      const emit = (raw: unknown, aiQueries?: string[]) => {
         const outcome = validateResult(raw);
         const settled = isSettled(outcome);
-        onSnapshot({ jobId, outcome, poll, settled });
+        onSnapshot({ jobId, outcome, poll, settled, aiQueries });
         return settled;
+      };
+
+      /** 从响应头解析 AI 检索词；解析失败返回 undefined，不影响主流程。 */
+      const readAiQueries = (res: Response): string[] | undefined => {
+        try {
+          const raw = res.headers.get('X-AI-Queries');
+          if (!raw) return undefined;
+          const parsed = JSON.parse(decodeURIComponent(raw));
+          return Array.isArray(parsed) && parsed.length ? parsed.map(String).slice(0, 5) : undefined;
+        } catch {
+          return undefined;
+        }
       };
 
       const tick = async () => {
@@ -270,6 +288,7 @@ export function createRealSource(options: RealSourceOptions = {}): DataSource {
             emit(synthesizeFailure(mapHttpStatus(res.status), ''));
             return;
           }
+          aiFromHeader = readAiQueries(res) ?? aiFromHeader;
           raw = await res.json();
         } catch {
           // 网络抖动不立刻判死，继续轮询，直到 maxPolls 兜底
@@ -277,7 +296,7 @@ export function createRealSource(options: RealSourceOptions = {}): DataSource {
           return;
         }
 
-        if (emit(raw)) return;
+        if (emit(raw, aiFromHeader)) return;
         if (!stopped) handle = schedule(() => void tick(), interval);
       };
 

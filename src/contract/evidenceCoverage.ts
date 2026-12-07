@@ -1,9 +1,9 @@
-import type { EvidenceStrength } from './types.js';
+import type { EvidenceStrength, Market } from './types.js';
 
 type Source = { grade?: unknown; market_scope?: unknown; publisher?: unknown; url?: unknown };
 type Basis = { evidence_index: number[] };
 
-export function deriveCoverageStrength(evidence: Source[], basis: Record<string, Basis | undefined>): EvidenceStrength {
+export function summarizeScoreCoverage(evidence: Source[], basis: Record<string, Basis | undefined>) {
   const dimensions = new Set<string>();
   const publishers = new Set<string>();
   let hasLocalSource = false;
@@ -22,7 +22,12 @@ export function deriveCoverageStrength(evidence: Source[], basis: Record<string,
       hasLocalSource ||= source.market_scope === 'local';
     }
   }
-  if (dimensions.size === 4 && publishers.size >= 3 && hasLocalSource) return '高';
-  if (dimensions.size >= 2 && publishers.size >= 2) return '中';
-  return dimensions.size ? '低' : '不足';
+  return { dimensions: dimensions.size, publishers: publishers.size, hasLocalSource };
+}
+
+export function deriveCoverageStrength(evidence: Source[], basis: Record<string, Basis | undefined>, rule: Market['evidence_rule'] = 'scored_coverage_v2'): EvidenceStrength {
+  const { dimensions, publishers, hasLocalSource } = summarizeScoreCoverage(evidence, basis);
+  if (dimensions === 4 && publishers >= 3 && hasLocalSource) return '高';
+  if (dimensions >= 2 && (rule === 'scored_coverage_v2' || publishers >= 2)) return '中';
+  return dimensions ? '低' : '不足';
 }

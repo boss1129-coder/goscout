@@ -252,8 +252,9 @@ function validateMarket(bag, raw, path) {
                 scoreEvidence[dim] = { evidence_index: indexes, reason: basis.reason };
         }
     }
-    const newEvidenceRule = raw.evidence_rule === 'scored_coverage';
-    const expectedStrength = newEvidenceRule ? deriveCoverageStrength(evidence, scoreEvidence) : deriveStrength(evidence);
+    const evidenceRule = raw.evidence_rule;
+    const newEvidenceRule = evidenceRule === 'scored_coverage' || evidenceRule === 'scored_coverage_v2';
+    const expectedStrength = newEvidenceRule ? deriveCoverageStrength(evidence, scoreEvidence, evidenceRule) : deriveStrength(evidence);
     if (expectedStrength !== strength) {
         bag.warn('STRENGTH_RULE_MISMATCH', `${path}.evidence_strength`, `${label}：按本报告的证据规则应判「${expectedStrength}」，后端给「${strength}」`);
     }
@@ -316,7 +317,7 @@ function validateMarket(bag, raw, path) {
         product_fit: typeof raw.product_fit === 'string' ? raw.product_fit : undefined,
         entry_risks: Array.isArray(raw.entry_risks) ? raw.entry_risks.filter(isNonEmptyString) : [],
         evidence_strength: strength,
-        ...(newEvidenceRule ? { evidence_rule: 'scored_coverage' } : {}),
+        ...(newEvidenceRule ? { evidence_rule: evidenceRule } : {}),
         insufficient_evidence: raw.insufficient_evidence,
         evidence,
         evidence_coverage: coverage,

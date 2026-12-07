@@ -82,6 +82,7 @@ export function createBrowserHost(root: HTMLElement): MountHost {
         price: get('price'),
         considered_markets: data.getAll('consideredMarkets').map(value => String(value).trim()).filter(Boolean),
         auto_markets: data.has('auto_markets'),
+        quick_mode: data.has('quick_mode'),
       };
     },
 

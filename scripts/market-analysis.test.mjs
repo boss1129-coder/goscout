@@ -34,7 +34,8 @@ test('direct market citations and form provenance are required for scoring', () 
   assert.deepEqual(result.unknown,['demand_signal','product_fit','competition_entry']);
   assert.equal(result.breakdown.feasibility,3);
   const estimates = scoreMarket({demand_signal:{estimate_level:4}, product_fit:{estimate_level:2}}, [], {description:'武夷岩茶'});
-  assert.equal(estimates.breakdown.demand_signal,4);
+  // 1207 修订：无证据支撑的估值上限由 4 收紧到 3，避免「没证据也能拿高分」
+  assert.equal(estimates.breakdown.demand_signal,3);
   assert.equal(estimates.breakdown.product_fit,2);
   assert.equal(estimates.breakdown.feasibility,3);
   assert.deepEqual(estimates.basis,{});
@@ -52,7 +53,10 @@ test('multiple uncited links and a single publisher cannot give full evidence cr
   const rows = Array.from({length:10}, (_,i) => ({grade:'A',title:'Example',url:'https://news.example.jp/'+i,market_scope:'local',usage:'research'}));
   const every = Object.fromEntries(['demand_signal','product_fit','competition_entry','feasibility'].map((key,i)=>[key,{reason:'Quote',evidence_index:[i]}]));
   assert.equal(deriveCoverageStrength(rows, {}),'不足');
-  assert.equal(deriveCoverageStrength(rows, every),'低');
+  assert.equal(deriveCoverageStrength(rows, {demand_signal: every.demand_signal}),'低');
+  assert.equal(deriveCoverageStrength(rows, {demand_signal: every.demand_signal, product_fit: every.product_fit}),'中');
+  assert.equal(deriveCoverageStrength(rows, every),'中');
+  assert.equal(deriveCoverageStrength(rows, every, 'scored_coverage'),'低');
   rows[1].url='https://retail.example.jp/item';
   rows[1].publisher='second.jp';
   rows[2].url='https://third.jp/stat';
@@ -89,7 +93,8 @@ test('every report chooses one pilot market and provides a concrete action', () 
 test('compare low-evidence ties without turning estimates into verified scores', () => {
   const source = { title:'Local tea shop listings', snippet:'Three retail packages', market_scope:'local', usage:'retail', publisher:'shop.jp' };
   const estimates = scoreMarket({}, [], {}, {demand_signal:4, product_fit:2});
-  assert.equal(estimates.breakdown.demand_signal,4);
+  // 1207 修订：无证据支撑的估值上限由 4 收紧到 3
+  assert.equal(estimates.breakdown.demand_signal,3);
   assert.equal(estimates.breakdown.product_fit,2);
   const empty = {country:'Singapore',score:50,score_evidence:{},evidence:[]};
   const japan = {country:'Japan',score:50,score_evidence:{},score_unknown:['product_fit'],score_breakdown:{product_fit:3,feasibility:4},evidence:[source]};

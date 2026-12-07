@@ -13,6 +13,7 @@
  *  - 角标按 badge 三态渲染，sticky 固定
  *  - 承诺类词句不得出现（脚本兜底）
  */
+import { summarizeScoreCoverage } from '../contract/evidenceCoverage.js';
 import { ACTION_PLAN, BADGE, CONCLUSION_SECTIONS, COVERAGE, EVIDENCE, GLOBAL, LOCAL_GUIDE_STEPS, LOCAL_OFFICIAL_ENTRIES, REPORT, SCORE_DIMENSIONS, gradeLegend, } from '../copy/index.js';
 /** 只放行 http(s) 链接，避免来源数据被污染为 javascript: 时执行脚本。 */
 const safeUrl = (u) => (/^https?:\/\//i.test(u) ? esc(u) : '#');
@@ -102,6 +103,12 @@ function adjustmentLabel(market) {
     const points = (market.tie_break_tenths ?? 0) / 10;
     return '基础分 ' + market.score + ' · 同分复评 ' + (points >= 0 ? '+' : '') + points.toFixed(1);
 }
+const supplementActions = {
+    demand_signal: '查同类买家评价或需求调查',
+    product_fit: '查同类商品规格与使用场景',
+    competition_entry: '查同类商品售价与卖点',
+    feasibility: '查同品类准入与标签要求',
+};
 function renderScore(m, marketIdx) {
     // 加权系数：30/25/20/15/10 权重 × 5 级满分 = 6/5/4/3/2，
     // 与后端整数公式 6a+5b+4c+3d+2e 完全一致；这里只展示，不参与计算。
@@ -114,7 +121,7 @@ function renderScore(m, marketIdx) {
         const references = basis?.evidence_index.map(index => `<a class="fact__ref" href="#${evidenceId(marketIdx, index)}" aria-label="跳转到来源 ${index + 1}">[${index + 1}]</a>`).join(' ') ?? '';
         return `
       <li class="dim">
-        <span class="dim__label">${esc(d.label)} <span class="dim__weight">${esc(d.weight)}</span>${basis ? `<br><small>${esc(basis.reason)} ${references}</small>` : ''}</span>
+        <span class="dim__label">${esc(d.label)} <span class="dim__weight">${esc(d.weight)}</span>${basis ? `<br><small>${esc(basis.reason)} ${references}</small>` : unknown && supplementActions[d.key] ? '<br><small>' + esc(supplementActions[d.key]) + '</small>' : ''}</span>
         <span class="dim__level" aria-label="${esc(`${d.label} ${unknown ? level + ' 级初筛估分，待补证' : `${level} 级，满分 5 级`}`)}">
           ${[1, 2, 3, 4, 5]
             .map((j) => `<i class="${!unknown && j <= level ? 'on' : ''}"></i>`)
@@ -144,7 +151,7 @@ function renderScore(m, marketIdx) {
       <details class="score__note" open>
         <summary>${esc(REPORT.scoreName)}的算法与边界</summary>
         <p>${esc(REPORT.scoreNote)}</p>
-${m.evidence_rule === 'scored_coverage' ? `<p>证据充分度按有效引用覆盖的评分维度、独立来源和本地证据计算。</p>` : ''}
+${m.evidence_rule === 'scored_coverage_v2' ? `<p>两项有有效引用即可达中。高档要求四项均有有效引用、至少三个发布方，并包含本地引用。</p>` : m.evidence_rule === 'scored_coverage' ? `<p>证据充分度按有效引用覆盖的评分维度、独立来源和本地证据计算。</p>` : ''}
         <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（五项加总为基础分）</p>
         <p class="hint">${esc(REPORT.competitionNote)}</p>
       </details>
@@ -245,7 +252,7 @@ function renderFacts(m, marketIdx) {
         .join('')}</ul>`;
 }
 /* ------------------------------ 覆盖度面板 ------------------------------ */
-function renderCoverage(m, idx, showInsufficient = false) {
+function renderCoverage(m, idx, canSupplement) {
     const c = m.evidence_coverage;
     if (!c)
         return '';
@@ -253,7 +260,7 @@ function renderCoverage(m, idx, showInsufficient = false) {
     // 证据侧的说明性文字一律收进折叠详情，不在面板主视图平铺消极提示；
     // 文案与 data 属性仍留在 DOM 中（契约与测试要求可核对），只是默认不展开。
     const notes = [];
-    if (showInsufficient) {
+    if (m.showInsufficientHint) {
         notes.push(`<p data-insufficient="true">${esc(REPORT.insufficientEvidence)}</p>`);
     }
     if (c.local_sources === 0) {
@@ -283,16 +290,15 @@ function renderCoverage(m, idx, showInsufficient = false) {
         <p class="cov__guide-disclaimer">${esc(COVERAGE.guideDisclaimer)}</p>
       </details>`
         : '';
-    /** 现场重查：按钮常驻，结果回填到 slot，不整页重渲染、不改写已生成的报告。 */
-    const probe = `
+    const probe = canSupplement && m.score_unknown?.length ? `
       <div class="cov__probe" data-coverage-probe="true">
         <div class="cov__probe-head">
           <strong>${esc(COVERAGE.probeTitle)}</strong>
-          <button type="button" class="cov__probe-btn" data-action="local-recheck" data-idx="${idx}" data-country="${esc(m.country)}">${esc(COVERAGE.probeButton)}</button>
+          <button type="button" class="cov__probe-btn" data-action="supplement-evidence" data-idx="${idx}" data-country="${esc(m.country)}">${esc(COVERAGE.probeButton)}</button>
         </div>
         <p class="cov__probe-note">${esc(COVERAGE.probeNote)}</p>
         <div class="cov__probe-slot" data-probe-slot="${idx}" aria-live="polite"></div>
-      </div>`;
+      </div>` : '';
     return `
     <section class="cov" data-local-sources="${c.local_sources}">
       <header class="cov__head">
@@ -316,18 +322,22 @@ function renderCoverage(m, idx, showInsufficient = false) {
     </section>`;
 }
 /* ------------------------------ 单个市场 ------------------------------ */
-export function renderMarket(m, idx) {
+export function renderMarket(m, idx, canSupplement = false) {
+    const { dimensions, publishers } = summarizeScoreCoverage(m.evidence, m.score_evidence ?? {});
+    const evidenceLabel = m.evidence_rule
+        ? REPORT.evidenceStrengthLabel(m.evidence_strength) + ' · 已有引用 ' + dimensions + '/4 · 来自 ' + publishers + ' 个发布方'
+        : REPORT.evidenceStrengthLabel(m.evidence_strength);
     const risks = [...(m.entry_risks ?? [])];
     return `
     <article class="market" id="m-${idx}" data-country="${esc(m.country)}">
       <header class="market__head">
         <h3>${esc(m.country_zh ?? m.country)}</h3>
-        <span class="chip">${esc(REPORT.evidenceStrengthLabel(m.evidence_strength))}</span>
+        <span class="chip">${esc(evidenceLabel)}</span>
       </header>
 
       ${m.selection_reason ? `<p>${esc(m.selection_reason)}</p>` : ''}
       ${renderScore(m, idx)}
-      ${renderCoverage(m, idx, m.showInsufficientHint)}
+      ${renderCoverage(m, idx, canSupplement)}
 
       ${m.product_fit ? `<p class="market__fit"><span class="label">产品适配：</span>${esc(m.product_fit)}</p>` : ''}
       ${m.competition ? `<p class="market__comp"><span class="label">竞争：</span>${esc(m.competition)}</p>` : ''}
@@ -470,7 +480,7 @@ export function renderReport(view) {
     if (!view.markets.length) {
         return `<main class="report">${renderBadge(view.badge)}<p class="alert">${esc(REPORT.emptyResult)}</p></main>`;
     }
-    const cards = view.markets.map((m, i) => renderMarket(m, i)).join('');
+    const cards = view.markets.map((m, i) => renderMarket(m, i, view.data_source === 'live_official_search' && Boolean(view.job_id))).join('');
     const isLive = view.data_source === 'live_official_search';
     return `
     <main class="report">

@@ -81,6 +81,7 @@ export function createBrowserHost(root) {
                 price: get('price'),
                 considered_markets: data.getAll('consideredMarkets').map(value => String(value).trim()).filter(Boolean),
                 auto_markets: data.has('auto_markets'),
+                quick_mode: data.has('quick_mode'),
             };
         },
         /** 读文件框里的全部文件（多选）。非 file 输入或无选择返回空数组。 */

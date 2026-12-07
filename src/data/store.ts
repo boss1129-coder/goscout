@@ -33,6 +33,12 @@ export interface ProgressState {
   totalSteps: number;
   /** 当前检索关键词；空字符串时隐藏整行。 */
   detail: string;
+  /**
+   * AI 为这个产品追加的检索角度（1207 新增）。
+   * 由后端响应头 X-AI-Queries 下发，用于「研究中」页面展示 AI 的搜索策略。
+   * 空数组时不渲染该区块。
+   */
+  aiQueries?: string[];
   /** 进度百分比，供进度条使用。 */
   percent: number;
 }
@@ -62,7 +68,7 @@ const initialState = (): AppState => ({
   isSampleFallback: false,
 });
 
-function toProgress(status: Status): ProgressState {
+function toProgress(status: Status, aiQueries?: string[]): ProgressState {
   const total = status.total_steps || STAGE_ORDER.length;
   const step = Math.min(Math.max(status.step, 1), total);
   return {
@@ -70,6 +76,7 @@ function toProgress(status: Status): ProgressState {
     step,
     totalSteps: total,
     detail: (status.detail ?? '').trim(),
+    aiQueries: aiQueries && aiQueries.length ? aiQueries : undefined,
     percent: Math.round((step / total) * 100),
   };
 }
@@ -90,7 +97,7 @@ export function createStore(source: DataSource) {
   };
 
   /** 把一次 outcome 落到状态上。导出以便单测直接驱动，不必起轮询。 */
-  function applyOutcome(outcome: ValidationOutcome, jobId?: string): void {
+  function applyOutcome(outcome: ValidationOutcome, jobId?: string, aiQueries?: string[]): void {
     const warnings = [...state.warnings, ...outcome.warnings];
 
     switch (outcome.kind) {
@@ -98,7 +105,7 @@ export function createStore(source: DataSource) {
         patch({
           phase: 'running',
           jobId,
-          progress: toProgress(outcome.status),
+          progress: toProgress(outcome.status, aiQueries),
           product: outcome.product,
           badge: outcome.badge,
           warnings,
@@ -111,7 +118,7 @@ export function createStore(source: DataSource) {
           jobId,
           report: outcome.data,
           product: outcome.data.product,
-          progress: toProgress(outcome.data.status),
+          progress: toProgress(outcome.data.status, aiQueries),
           badge: outcome.data.badge,
           isSampleFallback: false,
           warnings,
@@ -122,7 +129,7 @@ export function createStore(source: DataSource) {
         patch({
           phase: 'failed',
           jobId,
-          progress: toProgress(outcome.status),
+          progress: toProgress(outcome.status, aiQueries),
           badge: outcome.badge,
           error: { code: outcome.errorCode, backendMessage: outcome.status.message },
           warnings,
@@ -147,7 +154,7 @@ export function createStore(source: DataSource) {
   /** 订阅某次任务的结果流；settled 后自动退订。 */
   function attach(jobId: string): void {
     unsubscribe = source.subscribe(jobId, (snap: Snapshot) => {
-      applyOutcome(snap.outcome, snap.jobId);
+      applyOutcome(snap.outcome, snap.jobId, snap.aiQueries);
       if (snap.settled) {
         unsubscribe?.();
         unsubscribe = undefined;

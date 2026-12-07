@@ -7,32 +7,277 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <meta name="description" content="输入一个产品，AI 去找公开证据，告诉你第一站该试哪个海外市场。">
 <style>
-  /* 首屏基础样式，组件样式由 css.ts 注入，避免白屏闪动 */
-  :root { color-scheme: light; }
+  /* ===== 首屏加载界面 =====
+     与主页同一套深色侦察气质：夜色地球 + 雷达环 + 扫描光弧。
+     这一屏只在 JS 未接管前出现，所以必须极度轻量：
+     内联样式、一个 24KB 的看山 GIF、不引外部字体与框架。
+     组件样式仍由 css.ts 注入，避免白屏闪动。 */
+  :root {
+    color-scheme: dark;
+    --night: #060b16;
+    --radar: #4aa8ff;
+    --ink: #eaf1ff;
+    --dim: #8fa4c4;
+  }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    background: #fbfbfa;
-    color: #1b1f24;
+    background: var(--night);
+    color: var(--ink);
     font: 15px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
   }
-  #app { min-height: 100vh; }
-  .boot { max-width: 680px; margin: 0 auto; padding: 80px 20px; color: #6b7280; }
+
+  /**
+   * 加载层必须是「完全不透明的全屏覆盖层」：
+   * 前两版的问题是背景靠内部 .boot-bg 子层铺，一旦子层没铺满或遮罩不够，
+   * 下面已经渲染的首页就会透上来，两层文字叠在一起（实测截图确认）。
+   * 现改为：地球图 + 深色遮罩直接作为 .boot 自己的背景，不依赖任何子层。
+   */
+  .boot {
+    position: fixed;
+    /* 只用 inset:0 撑满视口；不要再写 width/height，
+       否则会与 inset 冲突、收缩成内容尺寸（实测变成 758×482，盖不住页面）。 */
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 200;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    /* 视觉重心补偿：内容整体略上移，避免在视觉上"沉底"（纯居中看着偏下） */
+    padding-bottom: 5vh;
+    /* 不透明底色：必须完全盖住下面已渲染的页面 */
+    background: #060b16;
+    overflow: hidden;
+    /* 淡出要快：加载完成就该立刻让位给真实界面。
+       .18s 只作为"消失不突兀"的最小过渡，不做任何人为停留。 */
+    transition: opacity .18s ease, visibility .18s ease;
+  }
+  /* 地球图与遮罩：渐变必须带透明度，否则会把地球完全盖住（实测纯实色导致背景不可见） */
+  .boot::after {
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(180deg, rgba(6,11,22,.82) 0%, rgba(6,14,31,.62) 45%, rgba(4,9,20,.90) 100%),
+      url('assets/earth-panorama.jpg');
+    background-position: center, 0 center;
+    background-size: cover, auto 100vh;
+    background-repeat: no-repeat, repeat-x;
+    filter: saturate(.85) contrast(1.05);
+  }
+  /* 网格纹理叠在地球层之上 */
+  .boot::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .5;
+    background-image:
+      linear-gradient(90deg, rgba(74,168,255,.055) 1px, transparent 1px),
+      linear-gradient(180deg, rgba(74,168,255,.055) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 72%);
+            mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 72%);
+  }
+  /* 内部元素统一抬到背景层之上 */
+  .boot > * { position: relative; z-index: 2; }
+  /* JS 接管后由 main.js 给 body 加 boot-done，整屏淡出后移除占位 */
+  body.boot-done .boot { opacity: 0; visibility: hidden; }
+
+  /* 雷达环 + 看山 */
+  .boot-radar {
+    position: relative;
+    width: 172px; height: 172px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    margin-bottom: 26px;
+    background:
+      repeating-radial-gradient(circle at 50% 50%,
+        transparent 0 41px, rgba(74,168,255,.16) 41px 42px),
+      radial-gradient(circle at 50% 50%, rgba(74,168,255,.10) 0%, transparent 68%);
+    border: 1px solid rgba(74,168,255,.20);
+  }
+  /* 扫描光弧：一道 8deg 的锥形高光绕圈 */
+  .boot-radar::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    pointer-events: none;
+    background: conic-gradient(from 0deg,
+      rgba(74,168,255,.02) 0deg,
+      rgba(74,168,255,.30) 8deg,
+      transparent 50deg,
+      transparent 360deg);
+    animation: sweep 3.6s linear infinite;
+  }
+  /* 十字准线 */
+  .boot-radar::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    pointer-events: none; opacity: .45;
+    background:
+      linear-gradient(90deg, transparent calc(50% - .5px), rgba(74,168,255,.3) calc(50% - .5px), rgba(74,168,255,.3) calc(50% + .5px), transparent calc(50% + .5px)),
+      linear-gradient(180deg, transparent calc(50% - .5px), rgba(74,168,255,.3) calc(50% - .5px), rgba(74,168,255,.3) calc(50% + .5px), transparent calc(50% + .5px));
+  }
+  @keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .boot-kan {
+    position: relative; z-index: 1;
+    width: 96px; height: 96px;
+    object-fit: contain;
+    animation: float 3.2s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-5px); }
+  }
+
+  /* 品牌与文字 */
+  .boot-brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    font: 700 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    letter-spacing: .18em; text-transform: uppercase;
+    color: var(--radar);
+    padding: 6px 12px 6px 10px;
+    border: 1px solid rgba(74,168,255,.30);
+    border-radius: 999px;
+    background: rgba(74,168,255,.07);
+    margin-bottom: 16px;
+  }
+  .boot-pulse {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--radar); flex: none;
+    box-shadow: 0 0 0 0 rgba(74,168,255,.65);
+    animation: blip 2.2s ease-out infinite;
+  }
+  @keyframes blip {
+    0%   { box-shadow: 0 0 0 0 rgba(74,168,255,.65); }
+    70%  { box-shadow: 0 0 0 9px rgba(74,168,255,0); }
+    100% { box-shadow: 0 0 0 0 rgba(74,168,255,0); }
+  }
+
+  .boot-title {
+    margin: 0 0 6px;
+    font-size: 20px; font-weight: 700; letter-spacing: -.01em;
+    color: #f2f6ff;
+    text-shadow: 0 1px 12px rgba(6,11,22,.9);
+  }
+  .boot-hint {
+    margin: 0;
+    font-size: 13px; color: var(--dim);
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  /* 底部一行小字：说明这一屏在做什么，避免用户对着纯动画干等 */
+  .boot-foot {
+    margin: 22px 0 0;
+    font-size: 11.5px;
+    color: #5d7a9e;
+    letter-spacing: .02em;
+  }
+  /* 三点省略号，比"正在加载…"更安静 */
+  .boot-dots { display: inline-flex; gap: 3px; }
+  .boot-dots i {
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--radar); opacity: .25;
+    animation: dot 1.3s ease-in-out infinite;
+  }
+  .boot-dots i:nth-child(2) { animation-delay: .18s; }
+  .boot-dots i:nth-child(3) { animation-delay: .36s; }
+  @keyframes dot {
+    0%, 60%, 100% { opacity: .25; transform: scale(1); }
+    30%           { opacity: 1;   transform: scale(1.35); }
+  }
+
+  /* 底部进度细线：不确定进度，用滑动的光条表示"在工作"。
+     挂在 .boot 内部绝对定位到底部，随加载层一起消失。 */
+  .boot-track {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 2px; z-index: 2;
+    background: rgba(74,168,255,.10); overflow: hidden;
+  }
+  .boot-track i {
+    position: absolute; top: 0; bottom: 0; width: 34%;
+    background: linear-gradient(90deg, transparent, var(--radar), transparent);
+    animation: slide 1.5s ease-in-out infinite;
+  }
+  @keyframes slide {
+    0%   { left: -34%; }
+    100% { left: 100%; }
+  }
+
+  /* 降级：脚本被禁用或加载超时 */
+  .boot-fallback {
+    position: fixed; inset: 0; z-index: 30;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    padding: 32px 24px; text-align: center;
+    background: rgba(6,11,22,.94);
+  }
+  .boot-timeout .boot-fallback { display: flex; }
+  .boot-fallback h2 { margin: 0; font-size: 17px; }
+  .boot-fallback p { margin: 0; font-size: 13px; color: var(--dim); max-width: 420px; line-height: 1.7; }
+  .boot-fallback button {
+    margin-top: 4px; font: inherit; font-size: 13px; font-weight: 600;
+    color: #fff; background: #2458c9; border: 0; border-radius: 8px;
+    padding: 9px 20px; cursor: pointer;
+  }
+  .boot-fallback button:hover { background: #1d47a5; }
+
   .toast {
     position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(12px);
     background: #1b1f24; color: #fff; font-size: 13px; padding: 9px 16px; border-radius: 8px;
     opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 90;
   }
   .toast--on { opacity: 1; transform: translateX(-50%) translateY(0); }
-  noscript { display: block; padding: 24px 20px; color: #8a3b12; }
+
+  noscript { display: block; padding: 24px 20px; color: #ffb4a0; }
+
+  /* 尊重系统的减少动效设置：关掉所有循环动画，只保留静态构图 */
+  @media (prefers-reduced-motion: reduce) {
+    .boot-radar::before, .boot-kan, .boot-pulse, .boot-dots i, .boot-track i {
+      animation: none !important;
+    }
+    .boot { transition: none; }
+  }
 </style>
 </head>
 <body>
 <noscript>本工具需要启用 JavaScript 才能运行。</noscript>
-<div id="app">
-  <div class="boot">正在加载 GoScout…</div>
+
+<div id="app"></div>
+
+<!-- 加载界面：main.js 接管后移除本节点（见 src/app/main.ts 的 dismissBoot） -->
+<div class="boot" id="boot" role="status" aria-live="polite" aria-label="正在加载 GoScout">
+  <div class="boot-radar" aria-hidden="true">
+    <img class="boot-kan" src="assets/kanshan-idle.gif" alt="" width="96" height="96"
+         onerror="this.style.display='none'">
+  </div>
+  <span class="boot-brand"><span class="boot-pulse" aria-hidden="true"></span>Recon in progress</span>
+  <h1 class="boot-title">正在启动侦察装备</h1>
+  <p class="boot-hint">
+    正在加载 GoScout
+    <span class="boot-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  </p>
+  <p class="boot-foot">首次打开需要加载界面与检索模块，通常几秒内完成</p>
+  <div class="boot-track" aria-hidden="true"><i></i></div>
 </div>
-<script type="module" src="./dist/app/main.js?v=20261207b"></script>
+
+<!-- 脚本加载失败或超时的兜底提示，避免用户对着空屏等待 -->
+<div class="boot-fallback" id="bootFallback" role="alert">
+  <h2>页面没能启动</h2>
+  <p>可能是网络问题，或脚本文件没有正确加载。请刷新重试；如果一直不行，确认是通过 <code>node server.mjs</code> 启动后访问的地址。</p>
+  <button type="button" onclick="location.reload()">重新加载</button>
+</div>
+
+<script type="module" src="./dist/app/main.js?v=20261207coveragelevels"></script>
 <script src="./assets/detail-dialog.js"></script>
+<script>
+/* 加载超时兜底：12 秒后若 main.js 仍未接管（#app 还是空的），提示刷新。
+   只做提示，不强行替换内容，避免误伤慢网络下的正常加载。 */
+(function () {
+  var started = Date.now();
+  var timer = setInterval(function () {
+    var app = document.getElementById('app');
+    var boot = document.getElementById('boot');
+    if (!boot) { clearInterval(timer); return; }        // main.js 已接管并移除
+    if (app && app.children.length > 0) { clearInterval(timer); return; } // 已有内容
+    if (Date.now() - started > 12000) {
+      clearInterval(timer);
+      document.body.classList.add('boot-timeout');
+    }
+  }, 500);
+})();
+</script>
 </body>
 </html>

@@ -212,7 +212,7 @@ def check_status(res, label):
     return stage
 
 
-def cited_coverage_strength(ev, basis):
+def cited_coverage_strength(ev, basis, rule):
     dimensions, publishers = set(), set()
     local = False
     for key in ("demand_signal", "product_fit", "competition_entry", "feasibility"):
@@ -234,7 +234,7 @@ def cited_coverage_strength(ev, basis):
             local = local or source.get("market_scope") == "local"
     if len(dimensions) == 4 and len(publishers) >= 3 and local:
         return "高"
-    if len(dimensions) >= 2 and len(publishers) >= 2:
+    if len(dimensions) >= 2 and (rule == "scored_coverage_v2" or len(publishers) >= 2):
         return "中"
     return "低" if dimensions else "不足"
 
@@ -248,9 +248,10 @@ def check_market(mk, i, label, ds=MOCK_SOURCE):
 
     # --- R5 evidence_strength 唯一判定（v1.2 组长定版算法）
     expected, n, a, k = compute_strength(ev)
-    new_rule = mk.get("evidence_rule") == "scored_coverage"
+    rule = mk.get("evidence_rule")
+    new_rule = rule in ("scored_coverage", "scored_coverage_v2")
     if new_rule:
-        expected = cited_coverage_strength(ev, mk.get("score_evidence") or {})
+        expected = cited_coverage_strength(ev, mk.get("score_evidence") or {}, rule)
     if declared != expected:
         err("R5_STRENGTH_RULE",
             f"{tag} evidence_strength={declared!r}，按唯一规则应为 {expected!r}"

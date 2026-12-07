@@ -234,7 +234,7 @@
               }
             }
           },
-          "evidence_rule": { "enum": ["scored_coverage"] },
+          "evidence_rule": { "enum": ["scored_coverage", "scored_coverage_v2"] },
           "evidence_strength": {
             "enum": [
               "高",

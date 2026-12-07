@@ -1,4 +1,4 @@
-export function deriveCoverageStrength(evidence, basis) {
+export function summarizeScoreCoverage(evidence, basis) {
     const dimensions = new Set();
     const publishers = new Set();
     let hasLocalSource = false;
@@ -25,9 +25,13 @@ export function deriveCoverageStrength(evidence, basis) {
             hasLocalSource ||= source.market_scope === 'local';
         }
     }
-    if (dimensions.size === 4 && publishers.size >= 3 && hasLocalSource)
+    return { dimensions: dimensions.size, publishers: publishers.size, hasLocalSource };
+}
+export function deriveCoverageStrength(evidence, basis, rule = 'scored_coverage_v2') {
+    const { dimensions, publishers, hasLocalSource } = summarizeScoreCoverage(evidence, basis);
+    if (dimensions === 4 && publishers >= 3 && hasLocalSource)
         return '高';
-    if (dimensions.size >= 2 && publishers.size >= 2)
+    if (dimensions >= 2 && (rule === 'scored_coverage_v2' || publishers >= 2))
         return '中';
-    return dimensions.size ? '低' : '不足';
+    return dimensions ? '低' : '不足';
 }

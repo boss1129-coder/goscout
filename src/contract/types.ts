@@ -169,7 +169,7 @@ export interface Market {
   product_fit?: string;
   entry_risks?: string[];
   evidence_strength: EvidenceStrength;
-  evidence_rule?: 'scored_coverage';
+  evidence_rule?: 'scored_coverage' | 'scored_coverage_v2';
   insufficient_evidence: boolean;
   evidence: Evidence[];
   /** v1.3 新增（必填）：覆盖度面板数据。 */

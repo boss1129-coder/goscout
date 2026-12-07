@@ -15,6 +15,7 @@ const profiles = [
   {
     match: /咖啡器具|咖啡机|手压.*萃取|coffee maker|espresso maker/i,
     terms: { en: 'portable manual coffee maker', de: 'tragbarer manueller Kaffeezubereiter', ja: '携帯 手動 コーヒーメーカー', fr: 'cafetière manuelle portable' },
+    supplementTerms: { en: 'manual espresso maker', de: 'Handhebel Espressomaschine Reise', ja: '手動 エスプレッソメーカー 携帯', fr: 'machine espresso manuelle nomade' },
     routes: [['DE','手动咖啡器具零售'], ['JP','便携咖啡器具渠道'], ['AU','户外与旅行器具渠道'], ['FR','家用咖啡器具渠道']],
   },
   {
@@ -85,12 +86,14 @@ export const SCORE_FACTORS = {
 };
 const scoredDimensions = Object.keys(SCORE_FACTORS).slice(0, -1);
 
-const permittedUses = {
+export const permittedUses = {
   demand_signal: ['research'],
   product_fit: ['retail', 'research'],
   competition_entry: ['retail', 'research'],
   feasibility: ['regulatory'],
 };
+
+const shippingQuote = /(?:运费|运送|配送費|送料|Versandkosten|shipping(?: fee| cost|:)|delivery(?: fee| cost|:)|frais de livraison)/iu;
 
 const compactText = text => typeof text === 'string' ? text.trim().replace(/\s+/g, ' ').toLowerCase() : '';
 
@@ -102,7 +105,8 @@ export function scoreMarket(ratings, evidence, product, estimates) {
     const rating = ratings?.[key];
     const indexes = Array.isArray(rating?.evidence_index) ? [...new Set(rating.evidence_index)] : [];
     const quote = typeof rating?.source_quote === 'string' ? rating.source_quote.trim().slice(0, 120) : '';
-    const supported = indexes.length && indexes.every(index => {
+    const supported = !(key === 'competition_entry' && shippingQuote.test(quote))
+      && indexes.length && indexes.every(index => {
       const item = evidence[index];
       return Number.isInteger(index) && item?.title && item?.url && ['A', 'B'].includes(item.grade)
         && permittedUses[key].includes(item.usage)
@@ -122,8 +126,19 @@ export function scoreMarket(ratings, evidence, product, estimates) {
         reason: key === 'product_fit' ? '表单特征「' + productQuote + '」；目标市场对标「' + quote + '」' : '来源摘录「' + quote + '」',
       };
     } else {
+      /**
+       * 无证据支撑时的兜底估值（1207 修订）：
+       * 原逻辑允许模型凭感觉给 2-4 分，且这个估值直接参与最终加权评分。
+       * 实测后果：美国本地来源为 0、证据充分度仅 1 分，但模型把需求信号估成 4、
+       * 竞争可切入性估成 4，靠这两项（权重 6 和 4）把总分顶到 66 分排第一 —— 
+       * 等于「没有证据反而能拿高分」，不符合现实，也会让所有产品都指向同一个市场。
+       *
+       * 现收紧：无证据支撑的维度最高只能给 3 分（中性上限），
+       * 让「有证据支撑的高分」真正压过「没证据的猜测」。
+       */
       const estimate = estimates?.[key] ?? rating?.estimate_level;
-      breakdown[key] = Number.isInteger(estimate) ? Math.max(2, Math.min(4, estimate)) : 3;
+      const capped = Number.isInteger(estimate) ? Math.max(2, Math.min(3, estimate)) : 3;
+      breakdown[key] = capped;
       unknown.push(key);
     }
   }

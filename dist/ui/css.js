@@ -207,6 +207,17 @@ transition:border-color .16s,box-shadow .16s,background .16s}
 .field .market-combo__arrow select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .field .market-auto{display:flex;align-items:center;gap:6px;margin-top:8px}
 .field .market-auto input{width:auto;margin:0;accent-color:var(--a)}
+/* 快速模式开关（1207 新增）：标题旁加「快」标记，下方用暖色提示弊端。
+   刻意不用危险红，避免看起来像错误；用琥珀色表示「有代价的选项」。 */
+.field .quick-mode{display:flex;align-items:center;gap:8px;margin-top:4px}
+.field .quick-mode input{width:auto;margin:0;accent-color:var(--a)}
+.quick-mode__title{font-weight:600;font-size:14px;color:var(--ink)}
+.field .quick-mode__title::after{content:"快";display:inline-block;margin-left:7px;
+  font-size:10px;font-weight:700;font-family:var(--mono);color:#8a5a00;
+  background:#fff4dc;border:1px solid #f0dcae;border-radius:4px;padding:0 4px;
+  vertical-align:1px}
+.field .quick-mode__warn{margin:6px 0 0;font-size:12px;line-height:1.6;color:#8a5a00;
+  background:#fffaf0;border:1px solid #f5e4bf;border-radius:6px;padding:7px 10px}
 .field input::placeholder,.field textarea::placeholder{color:#a4b0c6}
 .field input:hover,.field textarea:hover{border-color:#9fb0c6;background:#fff}
 .field input:focus,.field textarea:focus{outline:none;border-color:var(--a);background:#fff;
@@ -373,6 +384,20 @@ box-shadow:0 0 0 0 transparent;transition:all .25s}
   display:flex;gap:10px;align-items:baseline}
 .rs__query::before{content:"›";color:var(--radar);font-weight:700;font-family:var(--mono);flex:none}
 .rs__query span{word-break:break-all}
+
+/* AI 搜索策略区块（1207 新增）：研究中页展示 AI 为这个产品定制的检索角度。
+   刻意做得比进度条更低调——它是「解释 AI 做了什么」的旁注，不是主信息。 */
+.rs__ai{margin:14px 0 0;padding:12px 14px;border-radius:10px;
+  background:rgba(74,168,255,.06);border:1px solid rgba(74,168,255,.18)}
+.rs__ai-head{margin:0 0 8px;font-size:12px;color:var(--on-night-dim);display:flex;
+  gap:8px;align-items:center;flex-wrap:wrap}
+.rs__ai-tag{flex:none;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.08em;
+  color:var(--radar);border:1px solid rgba(74,168,255,.4);border-radius:4px;padding:2px 6px;
+  background:rgba(74,168,255,.1)}
+.rs__ai-list{margin:0;padding-left:16px;font-size:11.5px;line-height:1.7;
+  color:var(--on-night-dim);font-family:var(--mono)}
+.rs__ai-list li{word-break:break-all}
+.rs__ai-list li+li{margin-top:2px}
 
 /* ==================== 失败态 ==================== */
 .failed{max-width:640px;margin:0 auto;padding:72px 24px;text-align:center}

@@ -146,11 +146,26 @@ export function createRealSource(options = {}) {
             let stopped = false;
             let poll = 0;
             let handle;
-            const emit = (raw) => {
+            /** AI 检索词只在首帧下发，这里缓存住供后续快照复用。 */
+            let aiFromHeader;
+            const emit = (raw, aiQueries) => {
                 const outcome = validateResult(raw);
                 const settled = isSettled(outcome);
-                onSnapshot({ jobId, outcome, poll, settled });
+                onSnapshot({ jobId, outcome, poll, settled, aiQueries });
                 return settled;
+            };
+            /** 从响应头解析 AI 检索词；解析失败返回 undefined，不影响主流程。 */
+            const readAiQueries = (res) => {
+                try {
+                    const raw = res.headers.get('X-AI-Queries');
+                    if (!raw)
+                        return undefined;
+                    const parsed = JSON.parse(decodeURIComponent(raw));
+                    return Array.isArray(parsed) && parsed.length ? parsed.map(String).slice(0, 5) : undefined;
+                }
+                catch {
+                    return undefined;
+                }
             };
             const tick = async () => {
                 if (stopped)
@@ -169,6 +184,7 @@ export function createRealSource(options = {}) {
                         emit(synthesizeFailure(mapHttpStatus(res.status), ''));
                         return;
                     }
+                    aiFromHeader = readAiQueries(res) ?? aiFromHeader;
                     raw = await res.json();
                 }
                 catch {
@@ -177,7 +193,7 @@ export function createRealSource(options = {}) {
                         handle = schedule(() => void tick(), interval);
                     return;
                 }
-                if (emit(raw))
+                if (emit(raw, aiFromHeader))
                     return;
                 if (!stopped)
                     handle = schedule(() => void tick(), interval);

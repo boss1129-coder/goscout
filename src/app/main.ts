@@ -75,10 +75,32 @@ export async function boot(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) throw new Error('缺少 #app 容器');
 
+  /**
+   * 移除首屏加载界面（app.html 里的 .boot）。
+   *
+   * 原则：加载层只是「界面还没出来时的占位」，一旦真实界面渲染完成就立刻撤掉，
+   * 不做任何最短停留 —— 加载越快、这一屏越不该被看到，那才是最理想的状态。
+   * 若强行让它多停几百毫秒，反而是在用"看起来加载了"换真实速度，得不偿失。
+   *
+   * 调试用：地址带 ?boot=hold 时永不自动消失，方便截图或检查设计。
+   */
+  const bootHold = new URLSearchParams(location.search).get('boot') === 'hold';
+
+  const dismissBoot = (): void => {
+    const bootEl = document.getElementById('boot');
+    if (!bootEl || bootHold) return;
+    document.body.classList.add('boot-done');
+    const cleanup = () => bootEl.remove();
+    // 与 CSS 里 .42s 的过渡时长对齐；用 transitionend 更稳，超时兜底防事件丢失
+    bootEl.addEventListener('transitionend', cleanup, { once: true });
+    setTimeout(cleanup, 600);
+  };
+
   const backendReady = await probeBackend();
   const { source, label } = pickSource(backendReady);
   const store = createStore(source);
   mount(createBrowserHost(root), store);
+  dismissBoot();
 
   // 数据源写进 dataset，截图与排障时一眼能看出这一跑用的是什么源。
   document.body.dataset.source = label;

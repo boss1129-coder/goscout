@@ -30,6 +30,17 @@ export const HOME = {
         price: { label: '售价与币种（选填）', placeholder: '199 CNY' },
         image: { label: '产品宣传图（选填）', note: '最多上传 3 张宣传图或详情页截图，辅助分析；识别后只预填空字段，已填内容不会被覆盖；图片只发给识别服务，不保存、不公开。' },
         consideredMarkets: { label: '已考虑的市场（选填）', placeholder: '美国、德国' },
+        /** 快速模式开关的字段名（label/note 由 HOME.quickMode 提供，这里只占位满足类型）。 */
+        quickMode: { label: '快速模式', placeholder: '' },
+    },
+    /**
+     * 快速模式（1207 新增）：跳过 AI 检索规划与竞品二轮检索，减少模型调用与检索次数。
+     * 明确写出弊端，避免用户误以为和完整模式等价。
+     */
+    quickMode: {
+        label: '快速模式',
+        note: '跳过 AI 检索规划与竞品补充检索，约省一半调用量、分析更快。',
+        warning: '代价：检索角度更少、证据条目更少，可能错过本地一手来源，结论可信度低于完整模式；正式对外引用请用完整模式。',
     },
     validation: {
         nameEmpty: '请填写产品名称，这是检索的起点。',
@@ -153,16 +164,14 @@ export const COVERAGE = {
     guideStepsLabel: '补证顺序',
     guideDisclaimer: '官方背景只说明这个市场的规则与贸易结构，不能替代产品在当地的真实需求验证。',
     localPositive: (n) => `已确认 ${n} 条本地来源，多为官方贸易 / 法规背景；本地价格与用户反馈仍需单独取证。`,
-    probeTitle: '现场重查本地来源',
-    probeNote: '用同一套知乎全网检索接口，按该市场的本地语言与机构名再查一遍；只列命中结果，不改写上面的报告。',
-    probeButton: '重查本地来源',
-    probeRunning: '正在检索，请稍候…',
-    probeEmpty: '这一轮没有命中可确认的本地来源，本地证据仍为零。',
-    probeDone: (n) => `本轮命中 ${n} 条可确认来源（市场级背景，非产品级价格）`,
-    probeFailed: '现场检索未完成，请稍后再试，或打开现场检索页手动验证',
-    probeSampleMode: '当前为示例模式，接入后端后可现场重查',
-    probeScopeTag: '本地',
-    probeQueryCount: (n) => `本轮发出 ${n} 组定向检索`,
+    probeTitle: '补查评分依据',
+    probeNote: '针对当前市场的估分项补查。采纳新引用后，更新评分、排名和验证计划。',
+    probeButton: '补查并更新评分',
+    probeRunning: '正在补查评分依据…',
+    probeEmpty: '本轮没有新增可用于评分的引用，继续按当前报告验证。',
+    probeDone: '已采纳新引用，评分和验证建议已更新。',
+    probeFailed: '本轮补查未完成，请稍后重试。',
+    probeExpired: '本次任务已过期。开始新一轮分析即可继续补查。',
 };
 /** 各市场优先人工核对的官方入口。只作为方法提示，不当作已检索到的证据。 */
 export const LOCAL_OFFICIAL_ENTRIES = {
