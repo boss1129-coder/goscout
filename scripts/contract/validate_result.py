@@ -25,6 +25,7 @@ v1.2 适配要点:
   * date 只认来源发布日期；禁止用 EditTime 填充（indexed_at 承载索引时间）。
 """
 import json
+from urllib.parse import urlparse
 import os
 import re
 import sys
@@ -211,6 +212,33 @@ def check_status(res, label):
     return stage
 
 
+def cited_coverage_strength(ev, basis):
+    dimensions, publishers = set(), set()
+    local = False
+    for key in ("demand_signal", "product_fit", "competition_entry", "feasibility"):
+        entry = basis.get(key)
+        if not isinstance(entry, dict):
+            continue
+        indexes = entry.get("evidence_index")
+        for index in indexes if isinstance(indexes, list) else []:
+            if type(index) is not int or index < 0 or index >= len(ev):
+                continue
+            source = ev[index]
+            if source.get("grade") not in ("A", "B") or source.get("market_scope") == "foreign":
+                continue
+            publisher = source.get("publisher") or urlparse(source.get("url") or "").hostname
+            if not publisher:
+                continue
+            dimensions.add(key)
+            publishers.add(publisher.removeprefix("www."))
+            local = local or source.get("market_scope") == "local"
+    if len(dimensions) == 4 and len(publishers) >= 3 and local:
+        return "高"
+    if len(dimensions) >= 2 and len(publishers) >= 2:
+        return "中"
+    return "低" if dimensions else "不足"
+
+
 def check_market(mk, i, label, ds=MOCK_SOURCE):
     tag = f"{label}{mk.get('country_zh') or mk.get('country') or f'markets[{i}]'}"
     ev = mk.get("evidence") or []
@@ -220,11 +248,14 @@ def check_market(mk, i, label, ds=MOCK_SOURCE):
 
     # --- R5 evidence_strength 唯一判定（v1.2 组长定版算法）
     expected, n, a, k = compute_strength(ev)
+    new_rule = mk.get("evidence_rule") == "scored_coverage"
+    if new_rule:
+        expected = cited_coverage_strength(ev, mk.get("score_evidence") or {})
     if declared != expected:
         err("R5_STRENGTH_RULE",
             f"{tag} evidence_strength={declared!r}，按唯一规则应为 {expected!r}"
             f"（有效来源 n={n}, A级 a={a}, A+B k={k}；未知等级不计入有效）")
-    if n < 2 and declared != "不足":
+    if not new_rule and n < 2 and declared != "不足":
         err("R5_EVIDENCE_MIN",
             f"{tag} 有效来源仅 {n} 条（验收要求 ≥2），evidence_strength 必须为『不足』，当前 {declared!r}")
 
@@ -232,7 +263,7 @@ def check_market(mk, i, label, ds=MOCK_SOURCE):
     # 交付说明明确：「不能由 evidence_strength 反推」，strength=中 配 insuf=true
     # 是合法组合。旧版在这里用 strength 反推并报 ERROR，会误伤三份真实结果。
     if isinstance(insuf, bool):
-        should = (n < 2) or (len(mk.get("facts") or []) == 0)
+        should = expected == "不足" if new_rule else (n < 2 or not mk.get("facts"))
         if insuf != should:
             warn("R5_INSUF_BIND",
                  f"{tag} insufficient_evidence={insuf}，按裁决四（n<2 或 facts 为空）应为 {should}；"

@@ -16,17 +16,6 @@ import { renderFailed, renderHome, renderResearching, renderResearchingBody, ren
 import { CSS } from '../ui/css.js';
 import { checkImageFile, extractFromImage, mergeIntoForm, } from '../data/extract.js';
 /**
- * 平台网关对每个 API 请求都校验 sharecode；本地直连时 location 不存在则原样返回。
- */
-function apiUrl(path) {
-    if (typeof location === 'undefined')
-        return path;
-    const sharecode = new URLSearchParams(location.search).get('sharecode');
-    if (!sharecode || /[?&]sharecode=/.test(path))
-        return path;
-    return `${path}${path.includes('?') ? '&' : '?'}sharecode=${encodeURIComponent(sharecode)}`;
-}
-/**
  * store 的 ProgressState 是派生态（totalSteps / percent），
  * pages.ts 的渲染函数要的是契约原型 Status，这里做一次转换。
  */
@@ -177,7 +166,8 @@ export function mount(host, store) {
             name: (raw.name ?? '').trim(),
             description: (raw.description ?? '').trim(),
             price: (raw.price ?? '').trim() || undefined,
-            considered_markets: parseMarkets(raw.consideredMarkets),
+            considered_markets: raw.considered_markets ?? parseMarkets(raw.consideredMarkets),
+            ...(raw.auto_markets ? { auto_markets: true } : {}),
         };
         const errors = validateHome(product);
         // 重建表单态时保留识图补充信息，否则 image_supplement 会在提交前被丢掉。
@@ -269,7 +259,7 @@ export function mount(host, store) {
             summary: errors.length ? errors.join('；') : undefined,
         });
         // 部署网关要求同源接口也带 sharecode；本地直连时退化为 /api/extract。
-        const endpoint = apiUrl(host.apiUrl?.('/api/extract') ?? '/api/extract');
+        const endpoint = host.apiUrl?.('/api/extract') ?? '/api/extract';
         const succeeded = [];
         const failed = [];
         // 逐张识别（后端是同步识图接口，串行避免限流）；单张失败只记下来。
@@ -355,10 +345,12 @@ export function mount(host, store) {
             host.toast?.('当前为示例模式，接入后端后可重新生成文案');
             return;
         }
+        if (lastReport.recommendation.decision && lastReport.recommendation.decision !== 'clear')
+            return;
         const market = lastReport.markets.find((m) => m.country === lastReport.recommendation.country);
         host.toast?.('正在按目标市场重新生成…');
         try {
-            const res = await fetch(apiUrl(host.apiUrl?.('/api/copy') ?? '/api/copy'), {
+            const res = await fetch(host.apiUrl?.('/api/copy') ?? '/api/copy', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -422,7 +414,7 @@ export function mount(host, store) {
         const slot = `.cov__probe-slot[data-probe-slot="${idx}"]`;
         host.writePanel?.(slot, `<p class="probe__state">${esc(COVERAGE.probeRunning)}</p>`);
         try {
-            const res = await fetch(apiUrl(host.apiUrl?.('/api/local-probe') ?? '/api/local-probe'), {
+            const res = await fetch(host.apiUrl?.('/api/local-probe') ?? '/api/local-probe', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

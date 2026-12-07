@@ -1,3 +1,4 @@
+import { marketSuffixes } from './engine4/contract/marketNames.js';
 /**
  * GoScout 服务端（零依赖，仅 Node 标准库）
  *
@@ -6,7 +7,7 @@
  *   2. /api/local-probe   按市场本地语言 / 机构名定向重查本地来源（不调用模型、不改写报告）
  *   3. /api/analyze       完整分析管线：三市场检索 → 证据分级 → 直答模型判断 → 契约报告
  *   4. /api/extract       产品图识别（智谱 GLM-4V-Flash），只预填空字段，表单始终优先
- *   5. 静态资源托管（index.html / engine / preview / assets）
+ *   5. 静态资源托管（index.html 主页 / app.html 应用 / preview / assets）
  *
  * 安全：
  *   - Access Secret 只从环境变量 ZHIHU_ACCESS_SECRET 读；识图 Key 只从 GLM_API_KEY 读
@@ -20,12 +21,14 @@
  */
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { gzipSync } from 'node:zlib';
 import { existsSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { collectLocalSourcesVerbose, collectOfficialStats, localSourceStatus } from './local_sources.mjs';
+import { pickMarkets, resolveMarket, describeProduct, scoreMarket, decideRecommendation, compareCoverage, validateTieRanking, applyRankAdjustment, SCORE_FACTORS } from './market-analysis.mjs';
+import { deriveCoverageStrength } from './engine4/contract/evidenceCoverage.js';
+import { collectLocalSourcesVerbose, localSourceStatus } from './local_sources.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -73,32 +76,6 @@ function rateLimited(ip, bucket = 'search', limit = RATE_LIMIT) {
 
 /* ------------------------------ 市场定义 ------------------------------ */
 
-const MARKET_TABLE = [
-  { key: '美国', country: 'United States', zh: '美国', en: 'United States', tlds: ['.gov', '.us', '.com'] },
-  { key: '德国', country: 'Germany', zh: '德国', en: 'Germany', tlds: ['.de'] },
-  { key: '日本', country: 'Japan', zh: '日本', en: 'Japan', tlds: ['.jp'] },
-  { key: '英国', country: 'United Kingdom', zh: '英国', en: 'United Kingdom', tlds: ['.uk'] },
-  { key: '法国', country: 'France', zh: '法国', en: 'France', tlds: ['.fr'] },
-  { key: '加拿大', country: 'Canada', zh: '加拿大', en: 'Canada', tlds: ['.ca'] },
-  { key: '澳大利亚', country: 'Australia', zh: '澳大利亚', en: 'Australia', tlds: ['.au'] },
-  { key: '新加坡', country: 'Singapore', zh: '新加坡', en: 'Singapore', tlds: ['.sg'] },
-];
-
-function pickMarkets(rawList) {
-  const picked = [];
-  for (const raw of rawList || []) {
-    const hit = MARKET_TABLE.find(
-      (m) => raw.includes(m.key) || raw.toLowerCase().includes(m.en.toLowerCase()),
-    );
-    if (hit && !picked.includes(hit)) picked.push(hit);
-  }
-  for (const m of MARKET_TABLE) {
-    if (picked.length >= 3) break;
-    if (!picked.includes(m)) picked.push(m);
-  }
-  return picked.slice(0, 3);
-}
-
 /* ------------------------------ 本地化检索模板 ------------------------------ */
 
 /**
@@ -108,35 +85,28 @@ function pickMarkets(rawList) {
  * jetro.go.jp / mof.go.jp / stat.go.jp，美国拿到 usitc.gov / data.gov。
  * 这些是市场级贸易与法规背景，不是产品级价格，报告里必须标注来源性质。
  */
-// 12/06 修复：旧模板写死了最初实测的「露营用品」品类，任何产品都在查
-// Campingartikel / アウトドア用品，等于浪费 3 路检索。改为按产品名动态生成，
-// 保留「目标国官方机构名 + 本地语言场景词」这个已被实测有效的结构。
-const LOCAL_QUERY_TEMPLATES = {
-  Japan: [
-    (n) => `ジェトロ ${n} 輸入 市場`,
-    (n) => `財務省 貿易統計 ${n}`,
-    (n) => `${n} 価格 口コミ 日本 現地`,
-  ],
-  Germany: [
-    (n) => `Statistisches Bundesamt ${n} Einfuhr`,
-    (n) => `BfR ${n} Verordnung Deutschland`,
-    (n) => `${n} Preis Deutschland Verbraucher`,
-  ],
-  UnitedStates: [
-    (n) => `USITC ${n} imports statistics`,
-    (n) => `CPSC ${n} safety standard`,
-    (n) => `${n} price USA consumer`,
-  ],
+const LOCAL_QUERY_TERMS = {
+  US: ['USITC import statistics', 'CPSC product safety'],
+  DE: ['Destatis Einfuhrstatistik', 'Produktsicherheit Vorschriften'],
+  JP: ['財務省 貿易統計 輸入', '製品安全 規制'],
+  GB: ['HMRC import statistics', 'OPSS product safety'],
+  FR: ['Douane statistiques importation', 'DGCCRF sécurité produit'],
+  CA: ['Statistics Canada imports', 'Health Canada product safety'],
+  AU: ['ABS imports', 'ACCC product safety'],
+  SG: ['Singapore Customs import statistics', 'Enterprise Singapore product safety'],
 };
 
-/** 未在上面的市场，退回通用官方定向词。 */
-const GENERIC_LOCAL_QUERY = '{name} {en} official import statistics government';
+const QUERY_INTENTS = {
+  en: ['price buy', 'consumer demand reviews', 'regulation safety standard'],
+  de: ['Preis kaufen', 'Nachfrage Kundenbewertungen', 'Produktsicherheit Vorschriften'],
+  ja: ['価格 通販', '需要 口コミ', '製品安全 規制'],
+  fr: ['prix achat', 'demande avis clients', 'sécurité réglementation'],
+};
 
-function localQueriesFor(m, product) {
-  const name = String(product?.name || '').trim();
-  const fixed = (LOCAL_QUERY_TEMPLATES[m.country] || []).map((tpl) => tpl(name));
-  const generic = GENERIC_LOCAL_QUERY.replace('{name}', name).replace('{en}', m.en);
-  return [...fixed, generic].filter(Boolean);
+function localQueriesFor(market, product) {
+  const { terms } = describeProduct(product);
+  const item = terms[market.lang] || terms.en || product.name;
+  return (LOCAL_QUERY_TERMS[market.code] || [market.en + ' official import statistics site:' + market.tlds[0], market.en + ' official product safety site:' + market.tlds[0]]).map(topic => `${item} ${topic}`);
 }
 
 /* ------------------------------ 证据分级 ------------------------------ */
@@ -149,9 +119,6 @@ const A_HOSTS = [
   'jetro.go.jp', 'mof.go.jp', 'stat.go.jp', 'ndl.go.jp', 'customs.go.jp',
   'destatis.de', 'zoll.de', 'gesetze-im-internet.de', 'bundesbank.de',
   'census.gov', 'data.gov', 'gpo.gov', 'usa.gov',
-  // 零售商一手页面（商品页本身就是一手信息）
-  'ebay.com', 'amazon.com', 'amazon.de', 'amazon.co.jp', 'etsy.com', 'walmart.com',
-  'otto.de', 'rakuten.co.jp', 'target.com', 'bestbuy.com', 'rei.com', 'homedepot.com',
 ];
 const A_HOST_PATTERNS = [
   /(^|\.)gov(\.[a-z]{2})?$/,  // 各国政府
@@ -162,13 +129,9 @@ const A_HOST_PATTERNS = [
 const B_HOSTS = [
   'researchandmarkets.com', 'statista.com', 'mordorintelligence.com', 'grandviewresearch.com',
   'nielsen.com', 'euromonitor.com', 'gartner.com', 'idc.com', 'reuters.com', 'bloomberg.com',
-  'ft.com', 'nikkei.com', 'handelsblatt.com', 'zhihu.com',
+  'ft.com', 'nikkei.com', 'handelsblatt.com',
   // 本地可信行业媒体
   'bepal.net', 'japan.zdnet.com', 'womanslabo.com', 'ttnews.com',
-  // 12/06 组长裁决：本地商品库定为 B 级（可进证据/推断，不冒充官方事实）
-  // kakaku = 日本本地比价站；Open Food Facts = 27 国开放商品数据库（众包）。
-  // supports 字段会注明「同市场快消品参照」，coversDurables:false 继续兜底。
-  'kakaku.com', 'openfoodfacts.org',
 ];
 const B_HOST_PATTERNS = [
   /\.edu$/,      // 大学 / 学术机构
@@ -179,42 +142,81 @@ const C_HOSTS = [
   'accio.com', 'openpr.com', 'marketresearchupdate.com', 'factmr.com',
   'databridgemarketresearch.com', 'futuremarketinsights.com', 'imarcgroup.com',
   'reportlinker.com', 'globenewswire.com', 'alibaba.com', 'made-in-china.com',
-  'smzdm.com', 'ebay.com', 'amazon.com', 'reddit.com', 'quora.com',
+  'smzdm.com', 'zhihu.com', 'reddit.com', 'quora.com',
   // 词典 / 翻译 / 导流站，不算证据来源
   'linguee.com', 'linguee.de', 'dict.leo.org', 'baike.com',
 ];
 
 const hostMatch = (host, list) => list.some((d) => host === d || host.endsWith('.' + d));
 
+const MARKET_STORES = {
+  US: ['amazon.com', 'walmart.com', 'bestbuy.com', 'ebay.com', 'target.com', 'homedepot.com', 'rei.com'],
+  DE: ['amazon.de', 'otto.de'],
+  JP: ['amazon.co.jp', 'rakuten.co.jp', 'kakaku.com', 'yodobashi.com'],
+  GB: ['amazon.co.uk', 'argos.co.uk'],
+  FR: ['amazon.fr', 'fnac.com'],
+  CA: ['amazon.ca', 'bestbuy.ca', 'walmart.ca'],
+  AU: ['amazon.com.au', 'jbhifi.com.au'],
+  SG: ['amazon.sg', 'shopee.sg', 'lazada.sg'],
+};
+const STORE_HOSTS = Object.values(MARKET_STORES).flat();
+const GLOBAL_MARKETPLACES = ['ebay.com', 'amazon.com'];
+const COUNTRY_SUFFIXES = marketSuffixes;
+
 function gradeOf(host) {
-  if (hostMatch(host, A_HOSTS) || A_HOST_PATTERNS.some((re) => re.test(host))) return 'A';
-  if (hostMatch(host, B_HOSTS) || B_HOST_PATTERNS.some((re) => re.test(host))) return 'B';
-  if (hostMatch(host, C_HOSTS)) return 'C';
+  if (hostMatch(host, A_HOSTS) || A_HOST_PATTERNS.some(re => re.test(host))) return 'A';
+  if (hostMatch(host, B_HOSTS) || B_HOST_PATTERNS.some(re => re.test(host))) return 'B';
+  if (hostMatch(host, C_HOSTS) || hostMatch(host, STORE_HOSTS)) return 'C';
   return '未知';
 }
 
-/** 明确的他国 / 地区后缀，用于把「查到的其实在境外」标出来。 */
-const FOREIGN_TLDS = ['.cn', '.hk', '.tw'];
-
-/**
- * 归属地按地理判定：
- * - 美国：.gov / .us / .edu 才算本地（.com 太泛，电商平台卖家可能在中国）
- * - 德国：.de；日本：.jp / .co.jp / .go.jp / .ac.jp
- * - 明确是中文 / 港澳台后缀且不属于目标市场：标 foreign，不再是 unknown
- * 电商平台商品页仍可作 A 级证据，但不计入「本地来源」。
- */
 function scopeOf(host, market) {
-  const isForeign = FOREIGN_TLDS.some((d) => host.endsWith(d)) && !market.tlds.some((d) => host.endsWith(d));
-  if (market.country === 'United States') {
-    if (host.endsWith('.gov') || host.endsWith('.us') || host.endsWith('.edu')) return 'local';
-    return isForeign ? 'foreign' : 'unknown';
+  if (market.tlds.some(suffix => host.endsWith(suffix))
+    || (market.code === 'US' && host.endsWith('.edu'))
+    || (hostMatch(host, MARKET_STORES[market.code] || []) && !hostMatch(host, GLOBAL_MARKETPLACES))) return 'local';
+  if (host.endsWith('.gov') || COUNTRY_SUFFIXES.some(suffix => host.endsWith(suffix))
+    || (hostMatch(host, STORE_HOSTS) && !hostMatch(host, GLOBAL_MARKETPLACES))) return 'foreign';
+  return 'unknown';
+}
+
+function classifyEvidence(item, market) {
+  const host = item.site;
+  let grade = gradeOf(host);
+  let usage = grade === 'A' ? 'regulatory' : grade === 'B' ? 'research' : 'context';
+  const scope = scopeOf(host, market);
+  const publisher = host.replace(/^www\./, '').split('.').slice(
+    /\.(?:co|com|gov|go|ac)\.[a-z]{2}$/i.test(host) ? -3 : -2
+  ).join('.');
+  const marketText = (item.title + ' ' + item.snippet).toLowerCase();
+  const targets_market = [market.zh, market.en.toLowerCase()].some(name => marketText.includes(name));
+  if (hostMatch(host, STORE_HOSTS) && scope !== 'foreign') {
+    // 店铺搜索、分类页面和一般卖场聚合仍是线索。只有具体商品页才能作售价和竞争对标。
+    const path = new URL(item.url).pathname;
+    if (/\/(?:dp|gp\/product|itm|ip|item|product|products|p|shop|site)\/.+[0-9]/i.test(path)) {
+      grade = 'A';
+      usage = 'retail';
+    }
   }
-  if (market.country === 'Japan') {
-    if (host.endsWith('.jp')) return 'local';
-    return isForeign ? 'foreign' : 'unknown';
-  }
-  if (host.endsWith(market.tlds[0])) return 'local';
-  return isForeign ? 'foreign' : 'unknown';
+  if (item.supports === '同市场快消品参照') usage = 'context';
+  return { grade, usage, publisher, market_scope: scope, targets_market };
+}
+
+function selectEvidence(evidence) {
+  const order = { A: 0, B: 1, C: 2, '未知': 3 };
+  const ranked = evidence.sort((a, b) =>
+    Number(b.market_scope === 'local') - Number(a.market_scope === 'local') || order[a.grade] - order[b.grade]);
+  const groups = { retail: 5, research: 4, regulatory: 3, context: 2 };
+  return Object.entries(groups).flatMap(([usage, capacity]) => {
+    const counts = new Map();
+    const selected = [];
+    for (const row of ranked) {
+      if (selected.length >= capacity) break;
+      if (row.usage !== usage || (counts.get(row.publisher) ?? 0) >= 2) continue;
+      selected.push(row);
+      counts.set(row.publisher, (counts.get(row.publisher) ?? 0) + 1);
+    }
+    return selected;
+  });
 }
 
 /* ------------------------------ 知乎接口 ------------------------------ */
@@ -268,9 +270,6 @@ async function zhihuGet(path, params) {
 async function searchZhihu(query, count = 6) {
   const key = `zhihu::${query}::${count}`;
   const hit = searchCache.get(key);
-  // 契约 R7：date 只能是来源本身的发布日期；EditTime 是「最后编辑时间」，
-  // 当天编辑过的回答日期会等于 indexed_at，禁止填进 date（12/06 实测踩到）。
-  const today = new Date().toISOString().slice(0, 10);
   if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL) return hit.body;
   const raw = await zhihuGet('/api/v1/content/zhihu_search', { Query: query, Count: count });
   const items = (raw.Data?.Items || []).map((it) => ({
@@ -278,10 +277,11 @@ async function searchZhihu(query, count = 6) {
     url: it.Url || '',
     site: 'zhihu.com',
     snippet: String(it.ContentText || '').replace(/\s+/g, ' ').trim().slice(0, 260),
+    // R7：date 只能是来源本身的发布日期；EditTime 是最后编辑时间，当天编辑过的答案 date 会等于 indexed_at，必须留空。
     date: (() => {
       if (!it.EditTime) return '';
       const d = new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10);
-      return d < today ? d : '';
+      return d < new Date().toISOString().slice(0, 10) ? d : '';
     })(),
   }));
   const body = { query, count: items.length, items };
@@ -295,7 +295,6 @@ async function searchGlobal(query, count = 8) {
   if (hit && Date.now() - hit.at < SEARCH_CACHE_TTL) return hit.body;
 
   const raw = await zhihuGet('/api/v1/content/global_search', { Query: query, Count: count });
-  const today = new Date().toISOString().slice(0, 10);
   const items = (raw.Data?.Items || []).map((it) => {
     const url = it.Url || '';
     let host = '';
@@ -309,11 +308,11 @@ async function searchGlobal(query, count = 8) {
       url,
       site: host,
       snippet: String(it.ContentText || '').replace(/\s+/g, ' ').trim().slice(0, 260),
-      // 同 searchZhihu：最后编辑时间不等于发布日期，当天编辑的不填 date。
+      // 同 searchZhihu：EditTime 是最后编辑时间，不等于发布日期；当天编辑的留空。
       date: (() => {
         if (!it.EditTime) return '';
         const d = new Date(Number(it.EditTime) * 1000).toISOString().slice(0, 10);
-        return d < today ? d : '';
+        return d < new Date().toISOString().slice(0, 10) ? d : '';
       })(),
     };
   });
@@ -596,37 +595,10 @@ async function extractProduct(imageBase64, mimeType) {
 
 /* ------------------------------ 分析管线 ------------------------------ */
 
-const DIMS = ['demand_signal', 'product_fit', 'competition_entry', 'feasibility', 'evidence_sufficiency'];
-const FACTORS = [6, 5, 4, 3, 2];
 const SUFFICIENCY_BY_STRENGTH = { 不足: 1, 低: 2, 中: 3, 高: 5 };
 
-function clampLevel(n) {
-  const v = Math.round(Number(n));
-  if (!Number.isFinite(v)) return 3;
-  return Math.min(5, Math.max(1, v));
-}
-
 function scoreOf(breakdown) {
-  return DIMS.reduce((sum, k, i) => sum + FACTORS[i] * clampLevel(breakdown[k]), 0);
-}
-
-/**
- * 证据强度只看 A/B 级一手来源数量。
- * C 级（聚合站、电商导购、论坛）再多也不能把「证据充分度」抬上去。
- */
-/**
- * 证据强度必须与契约校验器逐字一致（2026-12-06 修正）：
- * n<=1 → 不足；n>=3 且 A>=2 → 高；其余 A+B>=1 → 中；否则低。
- * 旧版只看 A+B 总数，遇到「14 条全 B、0 条 A」会误判为高，契约校验直接 ERROR。
- */
-function strengthOf(evidence) {
-  const valid = (evidence || []).filter((e) => e.url && e.title && ['A', 'B', 'C'].includes(e.grade));
-  const n = valid.length;
-  const a = valid.filter((e) => e.grade === 'A').length;
-  const k = valid.filter((e) => e.grade === 'A' || e.grade === 'B').length;
-  if (n <= 1) return '不足';
-  if (n >= 3 && a >= 2) return '高';
-  return k >= 1 ? '中' : '低';
+  return Object.entries(SCORE_FACTORS).reduce((sum, [key, factor]) => sum + factor * breakdown[key], 0);
 }
 
 function buildPrompt(product, marketsWithEvidence) {
@@ -635,7 +607,7 @@ function buildPrompt(product, marketsWithEvidence) {
       const rows = m.evidence
         .map(
           (e, i) =>
-            `  [${i}] (${e.grade}${e.market_scope === 'local' ? '/本地' : ''}) ${e.title}｜${e.site}｜${e.snippet.slice(0, 180)}`,
+            `  [${i}] (${e.grade}/${e.usage}${e.market_scope === 'local' ? '/本地' : e.targets_market ? '/正文指向该市场' : ''}) ${e.title}｜${e.site}｜${e.snippet.slice(0, 180)}`,
         )
         .join('\n');
       return `市场：${m.zh}（${m.country}）\n${rows || '  （无搜索结果）'}`;
@@ -661,10 +633,9 @@ ${supplement.map((s) => `  - ${s}`).join('\n')}
 价格：${product.price || '未提供'}
 
 优势识别（必须主动做）：
-- 价格优势：如果上面给出了本产品定价，把它与检索到的该市场同类商品价格比较。按汇率折算到同一币种后，若本产品明显更低，就写成一条优势放进 product_fit，写明两边数字与来源。没有同类商品价格就跳过，不要硬凑。
-- 质量与规格优势：产品特点或图片补充里写明的材质、容量、压力、续航、静音、认证标注等规格，本身就是产品优势，写进 product_fit 和 localized_copy.selling_points。
-- 硬约束：inferences 是「判断」，一律不写具体数字、金额、百分比或型号参数；带数字的对比只能放进 product_fit。契约校验器会拦截含数字的 inferences。
-- 产品信息和图片补充都是用户提供的真实输入，可作为产品自身属性的依据；只是它们不能写进 facts（facts 只认公开检索证据）。
+- 价格优势：如果上面给出了本产品定价，把它与检索到的该市场同类商品价格比较。按汇率折算到同一币种后，若本产品明显更低，就写成一条优势放进 product_fit 或 inferences，写明两边数字与来源。没有同类商品价格就跳过，不要硬凑。
+- 质量与规格优势：产品特点或图片补充里写明的材质、容量、压力、续航、静音、认证标注等规格，本身就是产品优势，直接写进 product_fit、inferences 和 localized_copy.selling_points。
+- 产品自身属性以用户填写的内容为准；图片补充仅供参考。检索到的同名产品仍是外部对标样本，除非输入明确提供可核对的型号或商品链接，否则不得把其规格、售价、销量或在售状态归到用户产品上。商品挂牌可说明渠道中有可比产品，不能单凭挂牌证明需求旺盛。facts 只能陈述来源可支持的公开信息。
 
 语言风格（必须遵守）：
 - 只写有的，不写没有的。禁止「未经第三方验证」「仅供参考」「待人工核实」「需要注意」「存在不确定性」这类防御性表述。
@@ -682,11 +653,12 @@ ${supplementBlock}请只依据上面的证据做判断，严格输出如下 JSON
     {
       "country": "与上面完全一致的英文国名",
       "country_zh": "中文国名",
-      "score_breakdown": {"demand_signal": 1-5, "product_fit": 1-5, "competition_entry": 1-5, "feasibility": 1-5, "evidence_sufficiency": 1-5},
+      "screening_estimates": {"demand_signal": 2-4, "product_fit": 2-4, "competition_entry": 2-4, "feasibility": 2-4},
+      "ratings": {"demand_signal": {"level": 1-5, "evidence_index": [0], "estimate_level": 3, "source_quote": "逐字引用目标证据标题或摘要中的一句", "product_quote": "仅产品适配维度必填，逐字引用产品特点中与对标有关的特征"}, "product_fit": null, "competition_entry": null, "feasibility": null},
       "product_fit": "一句话说明该产品与这个市场的适配度",
       "competition": "一句话说明竞争格局，只依据证据",
       "entry_risks": ["2-4 条进入风险，只依据证据或常识边界"],
-      "facts": [{"text": "可由 A 或 B 级证据直接支撑的结论", "evidence_index": 0}],
+      "facts": [{"text": "可由 A 或 B 级证据直接支撑的结论", "evidence_index": [0]}],
       "evidence_details": [{"index": 0, "detail": "用2-4句话讲清这条来源：它讲了什么具体信息、为什么值得看、在判断这个市场时该怎么用；只依据该条标题与摘要，不编造数字和原文没有的结论"}],
       "inferences": ["基于事实的推断，不是来源直述"],
       "unknowns": ["本次检索未能确认、需要人工核实的点"]
@@ -699,13 +671,14 @@ ${supplementBlock}请只依据上面的证据做判断，严格输出如下 JSON
 
 硬性要求：
 1. facts 的 evidence_index 只能指向等级为 A 或 B 的证据；没有 A/B 证据时 facts 给空数组，把结论写进 unknowns。
+1a. ratings 的四个维度均用同一格式，level 为 1 到 5。引用必须是本地来源或标题、摘要明确指向本市场的 A/B 来源；source_quote 逐字摘自标题或摘要，至少 6 个字符。需求使用 research 的需求调查、销量或评价数据；产品适配和竞争使用 retail/research 的同类商品或研究；进入条件使用 regulatory。只有挂牌时可作价格和竞争对标。产品适配还须用 product_quote 逐字引用产品特点，禁止用同名商品的外部规格替代。screening_estimates 必须单独填写四个维度，即使没有可用评分引用也要填写（2 偏弱、3 中性、4 偏强），用于缺证时的初筛判断。按当地销售场景、可比渠道、产品特征和实施成本独立判断，用相同标尺。可以同分，禁止为了拉开差距硬给不同分。ratings 在无有效引用时给 null；无判断线索则填 3。
+1c. action_plan 为 recommendation.country 提供当周可执行的验证步骤，写清第一个动作与产出。
 1b. evidence_details 的 index 必须对应上面该市场证据块的方括号编号（从 0 开始），为每条证据各写一条；detail 只依据这条来源的标题与摘要，讲清「它给了什么信息、对判断这个市场有什么用」，2-4 句、不写市场/销量/增长等无来源数字，不写防御性免责话。它只用于点开来源时展示，不改变任何评分与结论。
 2. 严禁写出市场规模、市占率、年增长率、月销量、预计销售额、成功率等任何没有直接来源的数字。
 3. action_plan 必须正好 7 条，day 从 1 到 7。
 4. 不要出现「已通过 FDA 认证」「已获 CE 认证」这类结论。
 5. 图片补充信息不得作为 facts 的证据来源；与产品信息（表单）冲突时以产品信息为准，且图片补充信息不直接参与 score_breakdown 五维评分。
-6. 不得在 product_fit / competition / inferences / recommendation.reason / localized_copy 中写防御性免责话；没有查到的信息只放进 unknowns，不要在正文里声明「没有」。
-7. inferences 里禁止出现具体数字（金额、百分比、型号参数）；数字对比只能写进 product_fit，避免触发 R6 契约红线。`;
+6. 不得在 product_fit / competition / inferences / recommendation.reason / localized_copy 中写防御性免责话；没有查到的信息只放进 unknowns，不要在正文里声明「没有」。`;
 }
 
 async function runAnalysis(jobId, product) {
@@ -718,53 +691,38 @@ async function runAnalysis(jobId, product) {
 
   try {
     setStage('product_parsed', 1);
-    const markets = pickMarkets(product.considered_markets);
+    const { markets, mode } = pickMarkets(product);
+    const { terms } = describeProduct(product);
     setStage('markets_selected', 2, markets.map((m) => m.zh).join('、'));
 
     const withEvidence = [];
     for (let i = 0; i < markets.length; i += 1) {
       const m = markets[i];
       setStage('searching', 3, `${m.zh}：价格、需求、法规、本地官方背景与社区经验`);
-      const q1 = `${product.name} ${m.en} price buy`;
-      const q2 = `${product.name} ${m.en} market demand`;
-      const q3 = `${product.name} ${m.en} regulation safety standard`;
-      const q4 = `${product.name} 出海 ${m.zh} 经验`;
-      // 12/06：知乎社区经验从 1 路扩到 2 路（出海经验 + 当地使用/测评），
-      // 两者都来自官方 zhihu_search，走同一套限流与缓存，不引入新 key。
-      const q6 = `${product.name} ${m.zh} 使用 测评 值得买`;
-      const q5 = `${product.name} amazon ebay ${m.en} product page`;
+      const category = terms[m.lang] || terms.en || product.name;
+      const searchTerms = QUERY_INTENTS[m.lang].map(intent => `${category} ${m.en} ${intent}`);
       const localQueries = localQueriesFor(m, product);
       const results = await Promise.all([
-        searchGlobal(q1, 6),
-        searchGlobal(q2, 6),
-        searchGlobal(q3, 6),
-        searchGlobal(q5, 6),
-        searchZhihu(q4, 5).catch(() => ({ items: [] })),
-        searchZhihu(q6, 4).catch(() => ({ items: [] })),
-        ...localQueries.map((q) => searchGlobal(q, 6).catch(() => ({ items: [] }))),
+        ...searchTerms.map(query => searchGlobal(query, 6)),
+        searchGlobal(`${category} ${m.en} ${QUERY_INTENTS[m.lang][0]} (${(MARKET_STORES[m.code] || m.tlds).slice(0, 2).map(host => 'site:' + host).join(' OR ')})`, 6),
+        searchZhihu(`${category} 出海 ${m.zh} 经验`, 5).catch(() => ({ items: [] })),
+        ...localQueries.map(query => searchGlobal(query, 6).catch(() => ({ items: [] }))),
       ]);
       // 本地站直连采集（免费、免 key）：kakaku + Open Food Facts 27 国。
       // 抓不到返回空，绝不伪造；用 verbose 版区分「抓取失败」和「品类无数据」。
       const localRes = await collectLocalSourcesVerbose(
         m.country,
-        [localQueriesFor(m, product).join(' ') || product.name],
-        { useOpenData: true, openKeyword: product.name }
+        [category],
+        { useOpenData: true, openKeyword: terms.en || product.name }
       ).catch(() => ({ items: [], note: '采集异常' }));
       const localDirect = localRes.items || [];
       if (localDirect.length) results.push({ items: localDirect });
-      const localNote = localRes.note || '';
-      // 诊断：本地来源抓不到时留一条可核对的日志（不记录任何密钥）。
-      console.error(`[local-sources] ${m.country}: ${localDirect.length} 条${localNote ? ` / ${localNote}` : ''}`);
-
-      // 官方统计（Eurostat，免 key）：当前仅覆盖欧盟成员国，给「市场基本面」补 A 级官方数据。
-      // 不是商品/价格证据，supports 已注明；抓不到就跳过，不伪造。
-      const officialStats = await collectOfficialStats(m.country).catch(() => []);
-      if (officialStats.length) results.push({ items: officialStats });
 
       const seen = new Set();
       const evidence = [];
       for (const it of results.flatMap((r) => r.items || [])) {
-        if (!it.url || seen.has(it.url)) continue;
+        if (!/^https?:\/\//i.test(it.url) || seen.has(it.url)) continue;
+        try { new URL(it.url); } catch { continue; }
         seen.add(it.url);
         evidence.push({
           title: it.title,
@@ -773,71 +731,38 @@ async function runAnalysis(jobId, product) {
           snippet: it.snippet,
           date: it.date || '',
           indexed_at: new Date().toISOString().slice(0, 10),
-          grade: gradeOf(it.site),
+          ...classifyEvidence(it, m),
           // 保留采集端标注：开放商品库是「同市场快消品参照」，不能冒充耐用品本身的本地证据。
           supports: it.supports || '检索到的相关来源',
-          // 定向采集通道（kakaku / OFF / Eurostat）自带 market_scope='local'：
-          // 它们的域名后缀是 .org/.com，靠 scopeOf() 会误判为 unknown。
-          market_scope: it.market_scope || scopeOf(it.site, m),
           source_origin: 'search',
         });
       }
-      console.error(`[evidence] ${m.country}: 共 ${evidence.length} 条，本地商品库 ${evidence.filter((e) => e.site.includes('openfoodfacts')).length} 条`);
-      // 扩展数据面后来源变多：本地来源优先、A/B 级优先，原始顺序兜底，
-      // 再适度提高上限，避免定向检索拿到的官方源被泛词结果挤掉。
-      const GRADE_RANK = { A: 0, B: 1, C: 2, '未知': 3 };
-      const ranked = evidence
-        .map((e, idx) => ({ e, idx }))
-        .sort((x, y) => {
-          const lx = x.e.market_scope === 'local' ? 0 : 1;
-          const ly = y.e.market_scope === 'local' ? 0 : 1;
-          if (lx !== ly) return lx - ly;
-          const gx = GRADE_RANK[x.e.grade] ?? 3;
-          const gy = GRADE_RANK[y.e.grade] ?? 3;
-          if (gx !== gy) return gx - gy;
-          return x.idx - y.idx;
-        })
-        .map((x) => x.e);
-
-      // 12/06：本地商品库占满 14 条后，知乎社区证据会被全部挤掉，
-      // 直接伤到「与知乎生态契合度」这个官方硬性评分项。给知乎留 2 个席位，
-      // 其余 12 条仍按本地优先 + A/B 优先排序；知乎来源统一为 B 级。
-      const isZhihu = (e) => /(^|\.)zhihu\.com$/.test(String(e.site || ''));
-      const zhihuItems = ranked.filter(isZhihu);
-      const otherItems = ranked.filter((e) => !isZhihu(e));
-      const picked = [...otherItems.slice(0, 12), ...zhihuItems.slice(0, 2)].slice(0, 14);
-      withEvidence.push({ ...m, evidence: picked });
+      withEvidence.push({ ...m, evidence: selectEvidence(evidence) });
     }
 
     setStage('evidence_ready', 4, `${withEvidence.reduce((n, m) => n + m.evidence.length, 0)} 条来源`);
-    // parseJsonLoose 解析失败返回 null（截断容错），用空对象兜底避免 TypeError。
-    const parsed = parseJsonLoose(await askModel(buildPrompt(product, withEvidence))) || {};
+    const parsed = parseJsonLoose(await askModel(buildPrompt(product, withEvidence)));
     setStage('compared', 5);
 
     const modelMarkets = Array.isArray(parsed.markets) ? parsed.markets : [];
-    const builtMarkets = withEvidence.map((m, mi) => {
-      const mm =
-        modelMarkets.find((x) => x && (x.country === m.country || x.country_zh === m.zh)) ||
-        modelMarkets[mi] ||
-        {};
-
-      const valid = m.evidence.filter((e) => e.url && e.title && ['A', 'B', 'C'].includes(e.grade));
-      const strength = strengthOf(m.evidence);
-
-      const breakdown = {};
-      for (const k of DIMS) breakdown[k] = clampLevel(mm.score_breakdown?.[k] ?? 3);
-      // 证据充分度由实际证据量决定，不允许模型自己抬高
+    const builtMarkets = withEvidence.map(m => {
+      const mm = modelMarkets.find(entry => entry && resolveMarket(entry.country || entry.country_zh)?.code === m.code) ?? {};
+      const valid = m.evidence.filter(e => e.url && e.title && ['A', 'B', 'C'].includes(e.grade));
+      const abCount = valid.filter(e => e.grade === 'A' || e.grade === 'B').length;
+      const { breakdown, basis, unknown } = scoreMarket(mm.ratings, m.evidence, product, mm.screening_estimates);
+      const strength = deriveCoverageStrength(m.evidence, basis);
       breakdown.evidence_sufficiency = SUFFICIENCY_BY_STRENGTH[strength];
 
       const facts = (Array.isArray(mm.facts) ? mm.facts : [])
         .map((f) => ({
           text: String(f?.text || '').trim(),
-          evidenceIndex: Array.isArray(f?.evidence_index)
-            ? f.evidence_index.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < m.evidence.length)
-            : [],
+          evidence_index: (Array.isArray(f?.evidence_index) ? f.evidence_index : [f?.evidence_index])
+            .filter(i => Number.isInteger(i) && ['A', 'B'].includes(m.evidence[i]?.grade)
+              && (m.evidence[i].market_scope === 'local' || (m.evidence[i].market_scope === 'unknown' && m.evidence[i].targets_market))
+              && m.evidence[i].usage !== 'context'),
         }))
         .filter((f) => f.text)
-        .filter((f) => f.evidenceIndex.some((i) => ['A', 'B'].includes(m.evidence[i]?.grade)));
+        .filter(f => f.evidence_index.length);
 
       const coverage = {
         evidence_total: m.evidence.length,
@@ -871,65 +796,89 @@ async function runAnalysis(jobId, product) {
         score: scoreOf(breakdown),
         score_label: '',
         score_breakdown: breakdown,
+        selection_reason: m.selection_reason,
+        score_unknown: unknown,
+        score_evidence: basis,
         demand_signals: [],
         competition: String(mm.competition || '').trim(),
         product_fit: String(mm.product_fit || '').trim(),
         entry_risks: (Array.isArray(mm.entry_risks) ? mm.entry_risks : []).map((t) => String(t)).filter(Boolean).slice(0, 4),
         evidence_strength: strength,
-        insufficient_evidence: valid.length < 2,
+        evidence_rule: 'scored_coverage',
+        insufficient_evidence: strength === '不足',
         evidence: evidenceWithDetail,
         facts,
         inferences: (Array.isArray(mm.inferences) ? mm.inferences : []).map((t) => String(t)).filter(Boolean).slice(0, 5),
-        unknowns: (Array.isArray(mm.unknowns) ? mm.unknowns : []).map((t) => String(t)).filter(Boolean).slice(0, 6),
+        unknowns: [
+          ...(unknown.length ? ['补查同类商品的需求、价格和进入条件，优先覆盖评分项中标为待补证的维度。'] : []),
+          ...(Array.isArray(mm.unknowns) ? mm.unknowns : []).map(String).filter(Boolean),
+        ].slice(0, 6),
         evidence_coverage: coverage,
       };
     });
 
-    builtMarkets.sort((a, b) => b.score - a.score);
+    const orderMarkets = (a, b) => b.score - a.score || compareCoverage(a, b);
+    builtMarkets.sort(orderMarkets);
+    const tied = builtMarkets.filter(market => builtMarkets.some(other => other !== market && other.score === market.score));
+    let tieRanking;
+    if (tied.length > 1) {
+      const context = [...tied].sort((a, b) => a.country.localeCompare(b.country)).map(m => ({
+        country: m.country, score: m.score, breakdown: m.score_breakdown, pending: m.score_unknown,
+        sources: m.evidence.slice(0, 10).map(e => ({ title: e.title, snippet: e.snippet.slice(0, 130), use: e.usage, market: e.market_scope, grade: e.grade, target: e.targets_market })),
+      }));
+      try {
+        tieRanking = validateTieRanking(tied, parseJsonLoose(await askModel(
+          '候选市场的匹配分相同。请给出最适合先做小规模验证到最后验证的完整顺序。' +
+          '比较产品用途、同类售价和实际可接触的渠道，优先考虑试验成本及获取有效反馈的难度。' +
+          '候选输入顺序与字母顺序不代表优先级。证据稀少时可按可执行的试验路径判断，明确说明判断依据，禁止编造销量、认证或本地来源。' +
+          '不改分数。按候选数量返回所有同分市场。只返回 JSON：{"ranking":["第一名英文国名","第二名英文国名"],"reason":"一句话说明第一名的优先验证理由"}。' +
+          '\n产品：' + JSON.stringify({ name: product.name, description: product.description, price: product.price }) +
+          '\n候选：' + JSON.stringify(context),
+          'zhida-fast-1p5', 30_000,
+        )));
+      } catch {
+        // 超时或无效输出走可复现的排序，推荐文案标明使用的规则。
+      }
+      if (tieRanking) {
+        applyRankAdjustment(tieRanking.ranking);
+        builtMarkets.sort((a, b) => b.score - a.score || (b.tie_break_tenths ?? 0) - (a.tie_break_tenths ?? 0));
+        if (!tied.includes(builtMarkets[0])) tieRanking = undefined;
+      } else {
+        builtMarkets.sort((a, b) => b.score - a.score || compareCoverage(a, b) || a.country.localeCompare(b.country));
+        if (tied.includes(builtMarkets[0])) tieRanking = {};
+      }
+    }
 
-    const recRaw = parsed.recommendation || {};
     const top = builtMarkets[0];
-    // 分数是代码算的，推荐必须落在最高分市场；模型理由若指向别处则丢弃，避免自相矛盾
-    const recCountry = top.country;
-    const modelAgrees = String(recRaw.country || '') === recCountry;
-    const rec = {
-      country: recCountry,
-      reason:
-        (modelAgrees && top.facts.length > 0 ? String(recRaw.reason || '').trim() : '') ||
-        `${top.country_zh}在当前证据下匹配分最高` +
-          (top.facts.length ? '，且有可点开的来源支撑' : '，但公开资料有限，建议先小批量验证') + '。',
-      confidence: ['高', '中', '低'].includes(recRaw.confidence) ? recRaw.confidence : '中',
-      not_recommended: builtMarkets
-        .filter((m) => m.country !== recCountry)
-        .map((m) => ({
-          country: m.country,
-          reason: m.insufficient_evidence
-            ? '本次公开资料不足，无法判断价位与竞争，建议作为后续站点'
-            : '综合匹配分低于首选市场，建议先完成首站验证再评估',
-        })),
-    };
-
-    const planRaw = Array.isArray(parsed.action_plan) ? parsed.action_plan : [];
+    const { firstTask, ...decision } = decideRecommendation(builtMarkets, tieRanking);
+    const rec = { ...decision, selection_mode: mode };
+    const modelAgrees = resolveMarket(parsed.recommendation?.country)?.country === top.country;
+    const market = top.country_zh || top.country;
+    const verificationTasks = [
+      [firstTask, '3 款同类商品对照表'],
+      ['核算' + market + '渠道费、运费和到岸成本', '单件成本与目标售价'],
+      ['核对' + market + '官方准入与标签要求', '准入事项清单'],
+      ['整理' + market + '买家评价中反复出现的使用需求', '需求与差评归纳'],
+      ['比较发货方案和退货成本', '物流报价与售后流程'],
+      ['为' + market + '选定一个试卖渠道和主打卖点', '渠道与页面草案'],
+      ['汇总价格、成本和合规结果，决定首批试卖规模', '首站试卖决定'],
+    ];
+    const verificationPlan = verificationTasks.map(([task, output], index) => ({ day: index + 1, task, output }));
+    const modelPlan = parsed.action_plan;
+    const useMarketPlan = modelAgrees && Array.isArray(modelPlan) && modelPlan.length === 7
+      && modelPlan.every(step => typeof step?.task === 'string' && step.task.trim() && typeof step.output === 'string');
+    const planRaw = useMarketPlan ? [verificationPlan[0], ...modelPlan.slice(1)] : verificationPlan;
     const action_plan = planRaw
       .map((s, i) => ({
-        day: Number.isInteger(Number(s?.day)) ? Number(s.day) : i + 1,
+        day: i + 1,
         task: String(s?.task || '').trim(),
         output: String(s?.output || '').trim(),
         cost_hint: s?.cost_hint ? String(s.cost_hint).trim() : '',
       }))
       .filter((s) => s.task)
       .slice(0, 7);
-    while (action_plan.length < 7 && action_plan.length > 0) {
-      action_plan.push({
-        day: action_plan.length + 1,
-        task: '复盘前几天的验证结果，决定是否继续投入',
-        output: '一页复盘结论',
-        cost_hint: '0 元，约 1 小时',
-      });
-    }
-
     const copy = parsed.localized_copy || {};
-    const localized_copy = copy.title
+    const localized_copy = modelAgrees && copy.title
       ? {
           language: String(copy.language || '').trim(),
           title: String(copy.title).trim(),
@@ -1052,10 +1001,8 @@ async function serveStatic(pathname, req, res) {
   try {
     const info = await stat(file);
     const ext = extname(file);
-    // 内容没变时用 ETag 命中 304，避免每次全量重下（尤其那 6MB 刘看山 GIF）。
     const etag = `"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
-    // 12/06 再修正：手机 WebView / 知乎内置浏览器会忽略 no-cache 直接用旧 JS，
-    // 导致重新部署后仍显示旧界面。代码资源改为 no-store（完全不缓存）+ 版本号入口；
+    // 手机 WebView / 知乎内置浏览器会忽略 no-cache 复用旧 JS：代码资源必须 no-store。
     // 图片等大素材继续缓存一天，避免 6MB GIF 反复下载。
     const code = new Set(['.html', '.js', '.mjs', '.css']);
     const headers = {
@@ -1135,8 +1082,6 @@ const server = http.createServer(async (req, res) => {
       extractConfigured: Boolean(GLM_KEY),
       // 12/06：本地免费来源通道状态（kakaku + Open Food Facts，27 国，零 key）
       localSources: localSourceStatus(),
-      // 官方统计通道（Eurostat，免 key；目前仅欧盟成员国，非商品证据）
-      officialStats: { provider: 'Eurostat', keyRequired: false, markets: ['德国'] },
     });
     return;
   }
@@ -1216,7 +1161,7 @@ const server = http.createServer(async (req, res) => {
     const country = String(body?.country || '').trim();
     const name = String(body?.name || '').trim().slice(0, 200);
     const description = String(body?.description || '').trim().slice(0, 200);
-    const market = MARKET_TABLE.find((x) => x.country === country || x.zh === country || x.key === country);
+    const market = resolveMarket(country);
     if (!market || !name) return json(res, 400, { ok: false, error: 'BAD_MARKET_OR_PRODUCT' });
 
     const queries = localQueriesFor(market, { name, description });
@@ -1227,7 +1172,8 @@ const server = http.createServer(async (req, res) => {
       const seen = new Set();
       const scanned = [];
       for (const it of results.flatMap((r) => r.items || [])) {
-        if (!it.url || seen.has(it.url)) continue;
+        if (!/^https?:\/\//i.test(it.url) || seen.has(it.url)) continue;
+        try { new URL(it.url); } catch { continue; }
         seen.add(it.url);
         scanned.push({
           title: it.title,
@@ -1293,7 +1239,7 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const text = await askModel(prompt, 'zhida-fast-1p5', 60_000);
-      const parsed = parseJsonLoose(text) || {};
+      const parsed = parseJsonLoose(text);
       const copy = {
         language: String(parsed.language || langHint).trim(),
         title: String(parsed.title || '').trim(),
@@ -1314,13 +1260,6 @@ const server = http.createServer(async (req, res) => {
 
   if ((pathname === '/api/chat' || pathname === '/api/chat/stream') && req.method === 'POST') {
     const isStream = pathname === '/api/chat/stream';
-
-    // 流式错误也走 SSE，前端用同一套解析逻辑；非流式沿用 json()。
-    const streamError = (code, message) => {
-      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Error': encodeURIComponent(code) });
-      res.end(`data: ${JSON.stringify({ error: code, message })}\n\n`);
-    };
-
     if (!SECRET) {
       if (isStream) {
         res.writeHead(503, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -1333,6 +1272,12 @@ const server = http.createServer(async (req, res) => {
       return json(res, 429, { ok: false, error: 'RATE_LIMITED', message: '追问太频繁，请稍后再试。' });
     }
 
+    // 流式错误也走 SSE，前端用同一套解析逻辑；非流式沿用 json()。
+    const streamError = (code, message) => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Error': encodeURIComponent(code) });
+      res.end(`data: ${JSON.stringify({ error: code, message })}\n\n`);
+    };
+
     let body;
     try {
       body = JSON.parse(await readBody(req));
@@ -1344,29 +1289,60 @@ const server = http.createServer(async (req, res) => {
     const report = String(body?.report ?? '').trim().slice(0, 6000);
     if (!report) return isStream ? streamError('MISSING_REPORT', '没有读到报告上下文') : json(res, 400, { ok: false, error: 'MISSING_REPORT' });
 
-    // 双保险②：识别前端的报告锚定消息，多轮截断时永远保留它。
-    // 线上网关可能忽略 report/system 字段，锚点是 user 消息正文，模型一定能看到。
-    const rawMessages = (Array.isArray(body?.messages) ? body.messages : [])
-      .filter((m) => m && (m.role === 'user' || m.role === 'assistant'));
-    const isAnchor = (m) => m.role === 'user' && String(m.content ?? '').startsWith('【GoScout 报告上下文锚点');
-    const anchorRaw = rawMessages.find(isAnchor);
-    const anchor = anchorRaw
-      ? { role: 'user', content: String(anchorRaw.content).trim().slice(0, 6000) }
-      : {
-          // 兜底：前端没发锚点时，后端自动把报告注入第一条消息。
-          role: 'user',
-          content: `【GoScout 报告上下文锚点｜服务端兜底】\n只依据下面的报告回答；报告没有提到的国家、市场、主题不要展开；问到报告外的问题，要温和拉回这份报告。\n===== 报告摘要 =====\n${report}\n===== 摘要结束 =====`.slice(0, 6000),
-        };
-
-    // 其余会话最多 8 条、单条 800 字、总长 4000 字；截断只动普通问答，不动锚点。
-    const rest = rawMessages
-      .filter((m) => !isAnchor(m))
-      .slice(-8)
-      .map((m) => ({ role: m.role, content: String(m.content ?? '').trim().slice(0, 800) }))
+    // 多轮历史：最多 8 条、单条 800 字。前端会在首条 user 消息里放「报告锚定」，
+    // 这条必须始终保留（否则多轮后模型丢失报告上下文），只裁剪它之后的对话。
+    // 兼容多版前端的锚定标记：早期版用「回答规则·必须遵守」，部署版用「报告上下文锚点」。
+    const ANCHOR_MARKS = ['【回答规则·必须遵守】', '【GoScout 报告上下文锚点', '【GoScout 报告上下文'];
+    const isAnchor = (m) =>
+      m && m.role === 'user' && ANCHOR_MARKS.some((k) => m.content.indexOf(k) === 0);
+    const allMsgs = (Array.isArray(body?.messages) ? body.messages : [])
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
+      .map((m) => ({
+        role: m.role,
+        content: String(m.content ?? '').trim(),
+      }))
       .filter((m) => m.content);
-    const restLen = () => rest.reduce((n, m) => n + m.content.length, 0);
-    while (rest.length > 2 && restLen() > 4000) rest.shift();
-    const history = [anchor, ...rest];
+
+    const anchorIdx = allMsgs.findIndex(isAnchor);
+    let anchor = null;
+    let convo = allMsgs;
+    if (anchorIdx >= 0) {
+      anchor = { role: 'user', content: allMsgs[anchorIdx].content.slice(0, 7000) };
+      convo = allMsgs.slice(anchorIdx + 1);
+    }
+    // 对话部分最多 8 条、总长 4000 字，超了从最旧的丢。
+    convo = convo.slice(-8).map((m) => ({ role: m.role, content: m.content.slice(0, 800) }));
+    let cTotal = convo.reduce((n, m) => n + m.content.length, 0);
+    while (convo.length > 1 && cTotal > 4000) {
+      cTotal -= convo[0].content.length;
+      convo.shift();
+    }
+    const history = anchor ? [anchor, ...convo] : convo;
+
+    // 后端兜底：即使前端没发锚定消息，也把报告注入进去，保证模型一定看得到报告。
+    const injectedAnchor = anchor ? '' :
+      `【回答规则·必须遵守】\n你是 GoScout 报告解读助手，只依据下面的报告回答。报告没有的国家/主题不要展开。\n===== 报告摘要 =====\n${report}\n===== 摘要结束 =====`;
+    const withAnchor = injectedAnchor ? [{ role: 'user', content: injectedAnchor }, ...history] : history;
+
+    /**
+     * 最强保险：网关可能丢掉 system 和历史里的锚定，只留最后一句用户问题。
+     * 这里把报告摘要直接拼到「最后一句话」前面，模型必然读到。
+     * 只在有用户提问时才拼（纯进度帧等无提问场景不处理）。
+     */
+    const finalMessages = (() => {
+      if (!withAnchor.length) return withAnchor;
+      const lastIdx = withAnchor.length - 1;
+      const last = withAnchor[lastIdx];
+      if (!last || last.role !== 'user') return withAnchor;
+      // 已经是锚定消息本身（没有真实提问）时不重复拼接。
+      if (isAnchor(last)) return withAnchor;
+      const prefix =
+        `【以下是本次分析报告摘要，是你回答的唯一依据；报告里没有的国家和数字不要编造】\n` +
+        `${report}\n` +
+        `【报告摘要结束，以下是我的问题】\n`;
+      const merged = { role: 'user', content: prefix + last.content };
+      return withAnchor.slice(0, lastIdx).concat([merged]);
+    })();
 
     const system = `${CHAT_SYSTEM}\n\n===== 报告摘要（本次分析唯一事实来源）=====\n${report}\n===== 摘要结束 =====`;
 
@@ -1375,7 +1351,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
       const push = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
       try {
-        const full = await askChatStream(history, system, (delta) => push({ delta }), 60_000);
+        const full = await askChatStream(finalMessages, system, (delta) => push({ delta }), 60_000);
         push({ done: true, full });
       } catch (err) {
         const msg = String(err?.message || err);
@@ -1386,7 +1362,7 @@ const server = http.createServer(async (req, res) => {
 
     // 非流式：保留原路径，供不支持 SSE 的环境或排查使用。
     try {
-      const reply = await askChat(history, system, 60_000);
+      const reply = await askChat(finalMessages, system, 60_000);
       if (!reply) return json(res, 502, { ok: false, error: 'MODEL_BAD_OUTPUT' });
       json(res, 200, { ok: true, reply });
     } catch (err) {
@@ -1418,10 +1394,14 @@ const server = http.createServer(async (req, res) => {
         ? payload.considered_markets.map((s) => String(s)).slice(0, 3)
         : [],
       // 识图补充信息：只作模型辅助参考，不是检索证据；限 8 条、每条 80 字。
+      auto_markets: payload?.auto_markets === true,
       image_supplement: Array.isArray(payload?.image_supplement)
         ? payload.image_supplement.map((s) => String(s).trim().slice(0, 80)).filter(Boolean).slice(0, 8)
         : [],
     };
+
+    const invalidMarkets = product.considered_markets.filter(value => !resolveMarket(value));
+    if (invalidMarkets.length) return json(res, 400, { ok: false, error: 'UNSUPPORTED_MARKETS' });
 
     const key = createHash('sha256').update(JSON.stringify(product)).digest('hex');
     const cached = analyzeCache.get(key);
@@ -1462,7 +1442,7 @@ const server = http.createServer(async (req, res) => {
     // 结果做一次契约自检：不通过时仍返回，但把诊断放到响应头，便于排查
     let diagnostics = '';
     try {
-      const validatorPath = ['engine/contract/validateResult.js', 'dist/contract/validateResult.js'].find((p) => existsSync(join(ROOT, p)));
+      const validatorPath = ['engine/contract/validateResult.js', 'engine4/contract/validateResult.js'].find((p) => existsSync(join(ROOT, p)));
       if (validatorPath) {
         const mod = await import(new URL(validatorPath, import.meta.url).href);
         const out = mod.validateResult(job.result);
@@ -1512,5 +1492,7 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`GoScout server on http://127.0.0.1:${PORT}`);
-  console.log(`secret configured: ${SECRET ? 'yes' : 'NO — /api will return 503'}`);
+  console.log(`secret configured: ${SECRET ? 'yes' : 'NO (real search disabled, sample data only)'}`);
+  console.log(`glm configured   : ${GLM_KEY ? 'yes' : 'NO (image recognition disabled)'}`);
+  console.log(`free local sources: ${localSourceStatus().channels.kakaku.length + localSourceStatus().channels.openFoodFacts.length} countries, no key needed`);
 });

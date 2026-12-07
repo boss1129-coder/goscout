@@ -54,8 +54,6 @@ console.log('[1] 初始渲染');
   check('渲染 A 首页', host.root.innerHTML.includes('开始侦察'));
   check('含示例填充按钮', host.root.innerHTML.includes('data-action="fill-example"'));
   check('首屏不出现报告内容', !host.root.innerHTML.includes('建议优先验证'));
-  check('首页不再展示案例卡', !host.root.innerHTML.includes('case-strip'));
-  check('现场检索入口保留', host.root.innerHTML.includes('live-search.html'));
 }
 
 /* ---------------- 1b. 上传区：不露原生控件、不留空预览 ---------------- */

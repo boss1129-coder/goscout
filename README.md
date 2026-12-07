@@ -79,10 +79,10 @@ scripts/
 
 ```bash
 npm install          # 只装 typescript 与 @types/node，无运行时依赖
-npm run check        # 严格编译 + 9 个测试文件 + 禁用词 + 契约校验
+npm run check        # 严格编译 + 11 个测试文件 + 禁用词 + 契约校验
 npm run build        # 编译到 dist/
 python -m http.server 8080 --bind 127.0.0.1
-# 打开 http://127.0.0.1:8080/index.html
+# 打开 http://127.0.0.1:8080/ 先看主页，点「开始侦察」进入应用（app.html）
 ```
 
 ### 启动完整后端（含真实检索与识图）
@@ -126,12 +126,15 @@ npm run check
 | 段 | 预期 |
 | --- | --- |
 | tsc 严格模式 | 零报错 |
-| 测试文件 | **467 passed, 0 failed** |
-| 禁用词检查 | 无阻塞项（5 处待人工确认） |
+| 11 个测试文件 | **491 passed, 0 failed**（48+30+41+29+58+42+54+73+8+33+75） |
+| 禁用词检查 | 无阻塞项（5 处待人工确认，均在真实数据的待验证区） |
 | 契约校验器 | 0 ERROR |
-| 本地来源与证据等级守卫 | **6 passed**（B 级白名单、Eurostat 导出、耐用品边界） |
 
-`npm run check` 一次跑完以上全部检查。
+另有一条形象层几何体检（需要 playwright，不是本包依赖）：
+
+```bash
+node scripts/qa-mascot.mjs http://127.0.0.1:8123    # 53 passed, 0 failed
+```
 
 ---
 

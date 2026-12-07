@@ -16,6 +16,7 @@ export interface AnalyzeInput {
   description: string;
   price?: string;
   considered_markets?: string[];
+  auto_markets?: boolean;
   /**
    * 识图得到、表单装不下的补充信息（材质/规格/认证/场景等）。
    * 由后端分析模型作为辅助参考，优先级低于上面的表单字段；
@@ -161,7 +162,7 @@ export interface RealSourceOptions {
   /** 最多轮询多少次后判超时，默认 150 次 ≈ 5 分钟。 */
   maxPolls?: number;
   fetchImpl?: typeof fetch;
-  /** 平台分享链接的附加查询串（如 sharecode=xxx），网关对每个 API 请求都校验。 */
+  /** 平台网关的附加查询串（sharecode），每个 API 请求都要带。 */
   query?: string;
   /** 降级示例模式的数据，复用同一份 mock，使角标仍显示为示例数据。 */
   sampleFixture?: unknown;

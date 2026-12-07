@@ -1,0 +1,374 @@
+{
+    "data_mode": "mock",
+    "_note": "契约 v1.3 示例数据。data_source=builtin_mock，前端必须显示『示例数据』角标。所有 url 为 example.com 占位地址，禁止声称为真实检索结果。score 已改为由五维按 6/5/4/3/2 系数算出的精确值（80/67/52），与页面展示的权重自洽。日本一组含 1 条 grade=未知、无 authority_level、date 与 indexed_at 均空的证据，用于覆盖这三个分支；该条不计入有效来源，故日本有效来源仍为 1 条、evidence_strength 仍为不足。",
+    "generated_at": "2026-12-03T20:00:00+08:00",
+    "job_id": "mock-job-0001",
+    "status": {
+        "stage": "done",
+        "step": 6,
+        "total_steps": 6,
+        "detail": "",
+        "ok": true,
+        "error_code": null,
+        "message": "",
+        "retryable": false
+    },
+    "product": {
+        "name": "便携式咖啡器具",
+        "description": "旅行便携、无需插电、手压萃取",
+        "price": "199 CNY",
+        "category": "户外/旅行咖啡器具",
+        "considered_markets": [],
+        "missing_info": [
+            "是否已有海外合规认证",
+            "单件重量与包装尺寸",
+            "可承受的首批备货量"
+        ]
+    },
+    "markets": [
+        {
+            "country": "United States",
+            "country_zh": "美国",
+            "score": 80,
+            "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+            "score_breakdown": {
+                "demand_signal": 5,
+                "product_fit": 4,
+                "competition_entry": 3,
+                "feasibility": 4,
+                "evidence_sufficiency": 3
+            },
+            "demand_signals": [
+                "露营与通勤场景的免电咖啡方案讨论活跃",
+                "同类手压器具在品牌官方渠道长期在售"
+            ],
+            "competition": "品牌手压机价位带约 47—130 美元，说明需求成立；入门价位之下仍有空间，但需面对白牌竞争。",
+            "product_fit": "户外文化成熟、通勤距离长，免插电与便携卖点容易被理解。",
+            "entry_risks": [
+                "食品接触材料要求需核实",
+                "主流平台类目竞争与广告成本高",
+                "退货率偏高"
+            ],
+            "evidence_strength": "中",
+            "insufficient_evidence": false,
+            "evidence": [
+                {
+                    "title": "示例：品牌手压咖啡机官方产品目录",
+                    "url": "https://example.com/us/brand-catalog",
+                    "site": "example.com",
+                    "snippet": "占位摘要：入门型号 46.90 美元，标杆型号 64.90 美元。",
+                    "grade": "A",
+                    "supports": "美国品牌手压机零售价位带",
+                    "indexed_at": "2026-12-03",
+                    "date": "",
+                    "market_scope": "local",
+                    "source_origin": "search",
+                    "detail": "这是品牌官方产品目录，给出了入门到标杆型号的在售价格带，可作为美国市场零售价区间的直接参照。价位带存在梯度，说明该品类已被主流品牌验证，也给了本产品定价一个可对照的锚点。"
+                },
+                {
+                    "title": "示例：露营咖啡装备讨论帖",
+                    "url": "https://example.com/us/forum-camping-coffee",
+                    "site": "example.com",
+                    "snippet": "占位摘要：用户抱怨清洗麻烦、每杯要按二三十次。",
+                    "grade": "C",
+                    "supports": "痛点线索：清洗与按压费力",
+                    "indexed_at": "2026-10-08",
+                    "date": "",
+                    "market_scope": "local",
+                    "source_origin": "search",
+                    "detail": "来自露营场景的用户讨论，反映两个真实使用痛点：清洗不便、每杯需反复按压。这类一线反馈适合用来找产品改进方向和卖点，但属 C 级来源，只能作线索，不能当确认事实。"
+                },
+                {
+                    "title": "示例：行业媒体导购文章",
+                    "url": "https://example.com/us/industry-roundup",
+                    "site": "example.com",
+                    "snippet": "占位摘要：行业媒体横评多款便携咖啡器具，未标注发布日期。",
+                    "date": "",
+                    "indexed_at": "2026-11-20",
+                    "grade": "B",
+                    "authority_level": 2,
+                    "supports": "覆盖 B 级 与 authority_level 同时存在的分支",
+                    "market_scope": "unknown",
+                    "source_origin": "search",
+                    "detail": "行业媒体的横向评测覆盖了多款便携器具，说明该品类有媒体关注度、处于可比价的成熟阶段。因未标注发布日期且为导购内容，主要用来判断竞争呈现方式，不用于支撑具体数字结论。"
+                }
+            ],
+            "facts": [
+                {
+                    "text": "同类产品在美国品牌官方渠道在售，入门价约 46.90 美元，标杆型号约 64.90 美元",
+                    "evidence_index": [
+                        0
+                    ]
+                },
+                {
+                    "text": "行业媒体存在该品类的横评内容",
+                    "evidence_index": [
+                        2
+                    ]
+                }
+            ],
+            "inferences": [
+                "199 元人民币定价低于该市场品牌入门价，可用价格优势切入尝鲜人群，但会与白牌正面竞争",
+                "用户公开讨论中出现清洗麻烦与按压费力的抱怨"
+            ],
+            "unknowns": [
+                "实际月销量与退货率",
+                "食品接触材料合规所需的具体文件"
+            ],
+            "evidence_coverage": {
+                "evidence_total": 3,
+                "valid_sources": 3,
+                "grade_a": 1,
+                "grade_ab": 2,
+                "local_sources": 2,
+                "foreign_sources": 0,
+                "unknown_scope": 1,
+                "has_facts": true,
+                "coverage_note": ""
+            }
+        },
+        {
+            "country": "Germany",
+            "country_zh": "德国",
+            "score": 67,
+            "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+            "score_breakdown": {
+                "demand_signal": 4,
+                "product_fit": 4,
+                "competition_entry": 2,
+                "feasibility": 3,
+                "evidence_sufficiency": 3
+            },
+            "demand_signals": [
+                "户外与骑行人群对便携饮品器具有稳定需求"
+            ],
+            "competition": "价位分三层：白牌约 32 欧元、品牌入门约 48—70 欧元、高端约 112—140 欧元。低价带已被白牌占据。",
+            "product_fit": "注重耐用与材质，需要补充材质说明与质保承诺。",
+            "entry_risks": [
+                "欧盟食品接触材料与符合性声明需核实",
+                "退换与消费者保护要求严格",
+                "需德语化内容"
+            ],
+            "evidence_strength": "中",
+            "insufficient_evidence": false,
+            "evidence": [
+                {
+                    "title": "示例：电商平台白牌手压咖啡机商品页",
+                    "url": "https://example.com/de/white-label-listing",
+                    "site": "example.com",
+                    "snippet": "占位摘要：售价 32.20 欧元，ABS 材质，243 克。",
+                    "grade": "A",
+                    "supports": "德国白牌价位",
+                    "indexed_at": "2026-11-15",
+                    "date": "",
+                    "market_scope": "foreign",
+                    "source_origin": "search",
+                    "detail": "该商品页展示白牌手压机的实际挂牌价，可用来判断德国市场入门价位的下沿。白牌集中说明低端竞争激烈，本产品若要走性价比路线需要清楚这个价格参照。"
+                },
+                {
+                    "title": "示例：品牌欧元区官方定价页",
+                    "url": "https://example.com/de/brand-eur-pricing",
+                    "site": "example.com",
+                    "snippet": "占位摘要：入门型号 59.90 欧元，高端型号 139.90 欧元（含税）。",
+                    "grade": "A",
+                    "supports": "德国品牌价位带",
+                    "indexed_at": "2026-12-01",
+                    "date": "",
+                    "market_scope": "unknown",
+                    "source_origin": "search",
+                    "detail": "品牌欧元区官方定价页给出欧元口径的标价，是把本产品人民币售价折算后做价格对比的直接依据。官方渠道价格稳定，适合作价位带的上沿参照。"
+                }
+            ],
+            "facts": [
+                {
+                    "text": "德国电商在售白牌手压咖啡机价格约 32.20 欧元",
+                    "evidence_index": [
+                        0
+                    ]
+                },
+                {
+                    "text": "品牌欧元区官方定价覆盖约 48—140 欧元区间",
+                    "evidence_index": [
+                        1
+                    ]
+                },
+                {
+                    "text": "该品类在德国同时存在白牌与品牌两套价格体系",
+                    "evidence_index": [
+                        0,
+                        1
+                    ]
+                }
+            ],
+            "inferences": [
+                "低价切入在德国不是空位，差异化应落在材质说明与质保"
+            ],
+            "unknowns": [
+                "欧盟合规所需文件清单",
+                "本地物流与退货成本"
+            ],
+            "evidence_coverage": {
+                "evidence_total": 2,
+                "valid_sources": 2,
+                "grade_a": 2,
+                "grade_ab": 2,
+                "local_sources": 0,
+                "foreign_sources": 1,
+                "unknown_scope": 1,
+                "has_facts": true,
+                "coverage_note": "两条来源均为境外站点，本地证据为零，合规与价格带需人工补充。"
+            }
+        },
+        {
+            "country": "Japan",
+            "country_zh": "日本",
+            "score": 52,
+            "score_label": "优先验证匹配分（初步筛选用，非市场规模或成功概率）",
+            "score_breakdown": {
+                "demand_signal": 3,
+                "product_fit": 3,
+                "competition_entry": 2,
+                "feasibility": 3,
+                "evidence_sufficiency": 1
+            },
+            "demand_signals": [
+                "手冲与露营咖啡文化成熟（本次未获得有效来源支撑，按推断处理）"
+            ],
+            "competition": "仅获得 1 条本地零售来源，无法判断价位分布与竞争密度。",
+            "product_fit": "体积小是潜在优势，但本次缺少本地用户反馈证据。",
+            "entry_risks": [
+                "本地品牌信任门槛",
+                "日语本地化与客服成本",
+                "价格空间不明"
+            ],
+            "evidence_strength": "不足",
+            "insufficient_evidence": true,
+            "evidence": [
+                {
+                    "title": "示例：日本电商品牌官方店商品页",
+                    "url": "https://example.com/jp/brand-store-listing",
+                    "site": "example.com",
+                    "snippet": "占位摘要：售价 9,989 日元，评价 4.4 分。",
+                    "grade": "A",
+                    "supports": "日本单点零售价",
+                    "indexed_at": "2026-12-03",
+                    "date": "",
+                    "market_scope": "unknown",
+                    "source_origin": "search",
+                    "detail": "日本电商品牌官方店的商品页，能反映当地在售形态与标价方式。它属本地来源，适合用来观察日本市场对便携咖啡器具的呈现与命名习惯。"
+                },
+                {
+                    "title": "示例：来源性质无法判断的聚合页",
+                    "url": "https://example.com/jp/unidentified-aggregator",
+                    "site": "example.com",
+                    "snippet": "占位摘要：页面未标注发布日期，站点性质无法判断，仅作线索。",
+                    "date": "",
+                    "grade": "未知",
+                    "supports": "不计入有效来源，用于验证『未知』分支与日期缺失的展示",
+                    "market_scope": "unknown",
+                    "source_origin": "search",
+                    "detail": "这是一条来源性质无法判断的聚合页，信息可作线索但归属与权威度都不明确。按口径它不计入有效来源与本地来源，只能提示后续需要找更明确的一手来源复核。"
+                }
+            ],
+            "facts": [
+                {
+                    "text": "该品类在日本电商有品牌官方店在售，单点价格约 9,989 日元",
+                    "evidence_index": [
+                        0
+                    ]
+                }
+            ],
+            "inferences": [
+                "在只有单点价格的情况下，日本不宜作为首站"
+            ],
+            "unknowns": [
+                "本次检索未获得日本本地价格区间的有效来源",
+                "本地用户反馈与竞争密度",
+                "类目排名不能作为销量依据",
+                "存在 1 条来源性质无法判断的页面，已按未知处理、不计入有效来源"
+            ],
+            "evidence_coverage": {
+                "evidence_total": 2,
+                "valid_sources": 1,
+                "grade_a": 1,
+                "grade_ab": 1,
+                "local_sources": 0,
+                "foreign_sources": 0,
+                "unknown_scope": 2,
+                "has_facts": true,
+                "coverage_note": "两条来源作用域均无法确认，其中 1 条等级未知不计入有效来源。"
+            }
+        }
+    ],
+    "recommendation": {
+        "country": "United States",
+        "reason": "需求线索最明确、价位带留有切入空间、证据充分度相对最高；建议作为第一站做小批量投放验证。",
+        "confidence": "中",
+        "not_recommended": [
+            {
+                "country": "Germany",
+                "reason": "可行但低价带已被白牌占据，需先完成合规与材质说明，启动周期更长，建议作为第二站"
+            },
+            {
+                "country": "Japan",
+                "reason": "本次公开资料不足，无法判断价位与竞争，不建议作为首站"
+            }
+        ]
+    },
+    "action_plan": [
+        {
+            "day": 1,
+            "task": "锁定 5 个美国同类竞品，记录售价、卖点、评价痛点",
+            "output": "竞品对照表",
+            "cost_hint": "0 元，约 2 小时"
+        },
+        {
+            "day": 2,
+            "task": "按痛点改写英文标题与 3 条卖点，产出 2 个版本",
+            "output": "英文文案 A/B 版",
+            "cost_hint": "0 元"
+        },
+        {
+            "day": 3,
+            "task": "核实食品接触材料与平台类目准入要求",
+            "output": "合规待办清单与官方来源链接",
+            "cost_hint": "0 元"
+        },
+        {
+            "day": 4,
+            "task": "拍摄 3 张使用场景图（通勤、露营、酒店）",
+            "output": "场景图素材",
+            "cost_hint": "低"
+        },
+        {
+            "day": 5,
+            "task": "用小额预算投放一次测试，验证点击与加购",
+            "output": "测试数据表",
+            "cost_hint": "约 300—500 元"
+        },
+        {
+            "day": 6,
+            "task": "联系 3 个本地小型渠道或测评账号询价",
+            "output": "渠道回复记录",
+            "cost_hint": "0 元"
+        },
+        {
+            "day": 7,
+            "task": "汇总数据，决定是否继续投入或换市场",
+            "output": "首站验证结论",
+            "cost_hint": "0 元"
+        }
+    ],
+    "localized_copy": {
+        "language": "English",
+        "title": "Pocket Espresso Maker — Real Coffee Anywhere, No Power Needed",
+        "selling_points": [
+            "Hand-pressed brewing, no battery or outlet required",
+            "Fits in a backpack side pocket at about 300 g",
+            "Rinse-and-go cleaning in under a minute"
+        ]
+    },
+    "disclaimer": "本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。",
+    "data_source": "builtin_mock",
+    "mock_source": "goscout_mock_result.json@v1.3+coverage"
+}

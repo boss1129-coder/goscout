@@ -54,7 +54,7 @@ const ctx = await browser.newContext({
 const page = await ctx.newPage();
 
 /* ---------- A 首页 ---------- */
-await page.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+await page.goto(`${baseUrl}/app.html`, { waitUntil: 'load' });
 // reduce 偏好下动图是 display:none，等的是实际会显示的那张静帧。
 await page.waitForSelector('.home .mascot__still', { state: 'visible' });
 await page.waitForTimeout(300);
@@ -78,7 +78,7 @@ await page.waitForTimeout(400);
 await shoot(page, 'ui-k03-report-top');
 
 /* ---------- 失败态：瞌睡 ---------- */
-await page.goto(`${baseUrl}/index.html?scenario=failed_quota_exhausted`, { waitUntil: 'load' });
+await page.goto(`${baseUrl}/app.html?scenario=failed_quota_exhausted`, { waitUntil: 'load' });
 await page.click('[data-action="fill-example"]');
 await page.click('[data-action="submit"]');
 await page.waitForSelector('.failed', { timeout: 30000 });

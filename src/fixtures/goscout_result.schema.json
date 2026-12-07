@@ -161,6 +161,7 @@
             "type": "string",
             "default": "优先验证匹配分（初步筛选用，非市场规模或成功概率）"
           },
+          "tie_break_tenths": { "type": "integer", "minimum": -2, "maximum": 2 },
           "score_breakdown": {
             "type": "object",
             "description": "每项 1—5 级，前端按固定权重展示",
@@ -217,6 +218,23 @@
               "type": "string"
             }
           },
+          "selection_reason": { "type": "string" },
+          "score_unknown": {
+            "type": "array",
+            "items": { "enum": ["demand_signal", "product_fit", "competition_entry", "feasibility"] }
+          },
+          "score_evidence": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["evidence_index", "reason"],
+              "properties": {
+                "evidence_index": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+                "reason": { "type": "string" }
+              }
+            }
+          },
+          "evidence_rule": { "enum": ["scored_coverage"] },
           "evidence_strength": {
             "enum": [
               "高",
@@ -256,10 +274,6 @@
                 "snippet": {
                   "type": "string"
                 },
-                "detail": {
-                  "type": "string",
-                  "description": "可选。后端按来源标题与摘要生成的 2-4 句解读，只在证据详情浮窗展示；不改变评分、等级或 facts。缺失时前端回退展示 snippet。"
-                },
                 "date": {
                   "type": "string",
                   "description": "来源自身的发布日期（YYYY-MM-DD）。只有在来源页面或接口明确给出发布时间时才填；拿不到一律填空字符串，禁止用搜索接口的 EditTime 代替，禁止推测。前端空值时显示『日期未知』。"
@@ -293,6 +307,9 @@
                   ],
                   "description": "可选。该来源是否为目标国的本地站点，由后端按域名判定，不由模型填写。local=目标国本地站点；foreign=明确是其他国家的站点；unknown=全球聚合站/词典/通用后缀等无法归属单一市场的情况。与 grade 是两个独立维度：grade 看来源性质，market_scope 看归属国。"
                 },
+                  "usage": { "enum": ["retail", "research", "regulatory", "context"] },
+                  "publisher": { "type": "string" },
+                  "targets_market": { "type": "boolean" },
                 "source_origin": {
                   "type": "string",
                   "enum": [
@@ -419,6 +436,8 @@
             "低"
           ]
         },
+        "decision": { "enum": ["clear", "near_tie", "insufficient"] },
+        "selection_mode": { "enum": ["explicit", "automatic", "default"] },
         "not_recommended": {
           "type": "array",
           "items": {

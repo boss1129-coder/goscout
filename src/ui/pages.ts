@@ -1,3 +1,4 @@
+import { lookupMarketName } from '../contract/marketNames.js';
 /**
  * A 首页 / B 研究中 / D 行动计划 —— 三个页面壳，纯函数返回 HTML 字符串。
  *
@@ -37,13 +38,15 @@ import { animForStage, renderMascot } from './mascot.js';
 
 /** 首页输入方式：form=先填表，image=先传图；两种入口最终提交同一份表单数据。 */
 export interface HomeState {
-  product: Partial<Product>;
+  product: Partial<Product> & { auto_markets?: boolean };
   errors: { field: keyof typeof HOME.fields; message: string }[];
   submitting?: boolean;
 }
 
 export function validateHome(p: Partial<Product>): { field: string; message: string }[] {
   const errs: { field: string; message: string }[] = [];
+  const invalidMarket = p.considered_markets?.find(value => !lookupMarketName(value));
+  if (invalidMarket) errs.push({ field: 'consideredMarkets', message: '无法识别市场「' + invalidMarket + '」，请输入国家或地区名称，也可从右侧箭头选择。' });
   if (!p.name || !p.name.trim()) errs.push({ field: 'name', message: HOME.validation.nameEmpty });
   if (!p.description || !p.description.trim())
     errs.push({ field: 'description', message: HOME.validation.descriptionEmpty });
@@ -85,6 +88,20 @@ export function renderHome(state: HomeState = { product: {}, errors: [] }): stri
   };
 
   const disabled = state.submitting ? ' disabled' : '';
+  const marketOptions = ['美国', '德国', '日本', '英国', '法国', '加拿大', '澳大利亚', '新加坡'];
+  const englishNames = ['United States', 'Germany', 'Japan', 'United Kingdom', 'France', 'Canada', 'Australia', 'Singapore'];
+  const chosen = (p.considered_markets ?? []).map(name => marketOptions[englishNames.indexOf(name)] ?? name);
+  const marketSelects = [0, 1, 2].map(i => `<div class="market-combo">
+    <input id="f-consideredMarkets${i || ''}" name="consideredMarkets" type="text"
+      aria-label="候选市场 ${i + 1}" placeholder="输入市场 ${i + 1}" value="${esc(chosen[i] ?? '')}" maxlength="80" />
+    <label class="market-combo__arrow">
+      <span aria-hidden="true">▾</span>
+      <select data-market-picker aria-label="选择第 ${i + 1} 个常用市场">
+        <option value="">选常用市场</option>
+        ${marketOptions.map(country => `<option value="${country}">${country}</option>`).join('')}
+      </select>
+    </label>
+  </div>`).join('');
   const trust = HOME_TRUST.map((t) => `<span>${esc(t)}</span>`).join('');
   const stats = HOME_STATS.map(
     (s) =>
@@ -138,9 +155,9 @@ export function renderHome(state: HomeState = { product: {}, errors: [] }): stri
             )}
             ${field(
               'consideredMarkets',
-              `<input id="f-markets" name="consideredMarkets" type="text"
-                value="${esc((p.considered_markets ?? []).join('、'))}"
-                placeholder="${esc(HOME.fields.consideredMarkets.placeholder)}" />`,
+              `<div class="market-options">${marketSelects}</div>
+              <label class="market-auto"><input type="checkbox" name="auto_markets"${p.auto_markets ? ' checked' : ''}> 按产品补选市场</label>
+              <p class="field__note">可输入国家或地区，例如巴西、United Arab Emirates，也可点箭头选择常用市场。最多 3 个，留空时默认比较美国、德国、日本。</p>`,
               '',
               '04',
             )}

@@ -1,3 +1,4 @@
+import { deriveCoverageStrength } from './evidenceCoverage.js';
 /**
  * validateResult() —— GoScout 契约 v1.2 前端校验与归一化
  *
@@ -124,6 +125,7 @@ function validateEvidence(bag, raw, path) {
         market_scope: raw.market_scope === undefined
             ? undefined
             : readEnum(bag, raw.market_scope, MARKET_SCOPES, `${path}.market_scope`),
+        ...(typeof raw.publisher === 'string' ? { publisher: raw.publisher } : {}),
         source_origin: raw.source_origin === undefined
             ? undefined
             : readEnum(bag, raw.source_origin, SOURCE_ORIGINS, `${path}.source_origin`),
@@ -234,9 +236,26 @@ function validateMarket(bag, raw, path) {
         return undefined;
     const { n } = countValidEvidence(evidence);
     // 三项强绑定交叉校验。后端是权威，不一致只告警，照常渲染后端取值。
-    const expectedStrength = deriveStrength(evidence);
+    const dimensions = Object.keys(SCORE_WEIGHTS);
+    const scoreUnknown = Array.isArray(raw.score_unknown)
+        ? dimensions.filter(dim => raw.score_unknown.includes(dim))
+        : undefined;
+    const scoreEvidence = {};
+    const rawBasis = raw.score_evidence;
+    if (isObject(rawBasis)) {
+        for (const dim of dimensions) {
+            const basis = rawBasis[dim];
+            if (!isObject(basis) || typeof basis.reason !== 'string' || !Array.isArray(basis.evidence_index))
+                continue;
+            const indexes = basis.evidence_index.filter((index) => typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < evidence.length);
+            if (indexes.length)
+                scoreEvidence[dim] = { evidence_index: indexes, reason: basis.reason };
+        }
+    }
+    const newEvidenceRule = raw.evidence_rule === 'scored_coverage';
+    const expectedStrength = newEvidenceRule ? deriveCoverageStrength(evidence, scoreEvidence) : deriveStrength(evidence);
     if (expectedStrength !== strength) {
-        bag.warn('STRENGTH_RULE_MISMATCH', `${path}.evidence_strength`, `${label}：按 v1.2 规则有效来源 n=${n} 应判「${expectedStrength}」，后端给「${strength}」`);
+        bag.warn('STRENGTH_RULE_MISMATCH', `${path}.evidence_strength`, `${label}：按本报告的证据规则应判「${expectedStrength}」，后端给「${strength}」`);
     }
     if (raw.insufficient_evidence !== (strength === '不足')) {
         bag.warn('INSUFFICIENT_FLAG_MISMATCH', `${path}.insufficient_evidence`, `${label}：insufficient_evidence=${raw.insufficient_evidence} 与 evidence_strength「${strength}」不自洽`);
@@ -287,11 +306,17 @@ function validateMarket(bag, raw, path) {
         score,
         score_label: isNonEmptyString(raw.score_label) ? raw.score_label : undefined,
         score_breakdown: breakdown,
+        ...(typeof raw.tie_break_tenths === 'number' && Number.isInteger(raw.tie_break_tenths)
+            && (score === 100 ? raw.tie_break_tenths >= -2 && raw.tie_break_tenths <= 0 : raw.tie_break_tenths >= 0 && raw.tie_break_tenths <= 2)
+            ? { tie_break_tenths: raw.tie_break_tenths } : {}),
+        ...(scoreUnknown ? { score_unknown: scoreUnknown, score_evidence: scoreEvidence } : {}),
+        ...(typeof raw.selection_reason === 'string' ? { selection_reason: raw.selection_reason } : {}),
         demand_signals: Array.isArray(raw.demand_signals) ? raw.demand_signals.filter(isNonEmptyString) : [],
         competition: typeof raw.competition === 'string' ? raw.competition : undefined,
         product_fit: typeof raw.product_fit === 'string' ? raw.product_fit : undefined,
         entry_risks: Array.isArray(raw.entry_risks) ? raw.entry_risks.filter(isNonEmptyString) : [],
         evidence_strength: strength,
+        ...(newEvidenceRule ? { evidence_rule: 'scored_coverage' } : {}),
         insufficient_evidence: raw.insufficient_evidence,
         evidence,
         evidence_coverage: coverage,
@@ -553,6 +578,10 @@ export function validateResult(input) {
                 country: input.recommendation.country,
                 reason: input.recommendation.reason,
                 confidence,
+                ...(['clear', 'near_tie', 'insufficient'].includes(String(input.recommendation.decision))
+                    ? { decision: input.recommendation.decision } : {}),
+                ...(['explicit', 'automatic', 'default'].includes(String(input.recommendation.selection_mode))
+                    ? { selection_mode: input.recommendation.selection_mode } : {}),
                 not_recommended: Array.isArray(input.recommendation.not_recommended)
                     ? input.recommendation.not_recommended
                     : undefined,

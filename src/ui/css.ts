@@ -36,7 +36,7 @@ export const CSS = `
      雷达霓虹、正文色、背景都带绿味，只换主色会蓝绿混在一起。
      所以整条色柱一起换：
        --a        主交互蓝  #2458c9（沿用原版）
-       --a-light  浅蓝      #7ba3e8（与主色保持明暗层级，用于本地证据条）
+       --a-light  浅蓝      #7ba3e8（原深绿→浅绿的关系，同样用于本地证据条）
        深色层     近黑蓝    #070c18 系，带蓝底而不是绿底
        雷达霓虹   青蓝      #4aa8ff（原 #4aa8ff 是绿霓虹，换蓝后必须一起换）
        正文/背景  偏蓝灰    #1b2333 / #f6f8fc（与原版一致，不再用绿灰） */
@@ -196,9 +196,17 @@ padding:30px 32px 26px;box-shadow:var(--shadow-lg)}
 .field label::before{content:attr(data-no);font-family:var(--mono);font-size:10px;font-weight:700;
   color:var(--a);background:var(--a-soft);border-radius:4px;padding:1px 5px;letter-spacing:.04em}
 .field label:not([data-no])::before{display:none}
-.field input,.field textarea{width:100%;font:inherit;font-size:14px;padding:11px 13px;
+.field input,.field textarea,.field select{width:100%;font:inherit;font-size:14px;padding:11px 13px;
 border:1px solid #d5dde9;border-radius:var(--r-sm);background:#fcfdfe;color:var(--ink);
 transition:border-color .16s,box-shadow .16s,background .16s}
+.market-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.market-combo{position:relative;min-width:0}
+.market-combo input{min-width:0;padding-inline:8px 32px}
+.field .market-combo__arrow{position:absolute;inset:1px 1px 1px auto;width:30px;margin:0;display:grid;place-items:center;border-left:1px solid #d9e1ee;color:#2458c9;cursor:pointer}
+.field .market-combo__arrow:focus-within{outline:2px solid var(--a);outline-offset:-2px}
+.field .market-combo__arrow select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.field .market-auto{display:flex;align-items:center;gap:6px;margin-top:8px}
+.field .market-auto input{width:auto;margin:0;accent-color:var(--a)}
 .field input::placeholder,.field textarea::placeholder{color:#a4b0c6}
 .field input:hover,.field textarea:hover{border-color:#9fb0c6;background:#fff}
 .field input:focus,.field textarea:focus{outline:none;border-color:var(--a);background:#fff;
@@ -484,13 +492,13 @@ background:var(--warn-soft);color:var(--warn);border:1px solid #f0d8c8}
 .score__formula{font-family:var(--mono);font-size:12px;
 background:#f0f4fa;border-radius:6px;padding:7px 11px;color:#344054;margin:8px 0 0}
 .dims{list-style:none;padding:0;margin:0;display:grid;gap:7px}
-.dim{display:grid;grid-template-columns:1fr 84px 30px 74px;gap:8px;align-items:center;font-size:13px}
+.dim{display:grid;grid-template-columns:minmax(0,1fr) 84px 3.5em 74px;gap:8px;align-items:center;font-size:13px}
 .dim__weight{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;
   font-family:var(--mono);font-size:11px}
 .dim__level{display:inline-flex;gap:3px}
 .dim__level i{width:13px;height:7px;border-radius:2px;background:#e5e7eb;display:block}
 .dim__level i.on{background:var(--a)}
-.dim__num{text-align:right;font-variant-numeric:tabular-nums;color:#475467;font-weight:600}
+.dim__num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:#475467;font-weight:600}
 .dim__calc{text-align:right;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;
 font-family:var(--mono)}
 
@@ -655,7 +663,7 @@ animation:viz-grow .85s cubic-bezier(.22,.61,.36,1) both}
 .viz__row:nth-of-type(2) .viz__num{animation-delay:.10s}
 .viz__row:nth-of-type(4) .viz__num{animation-delay:.20s}
 .viz__row:nth-of-type(6) .viz__num{animation-delay:.30s}
-/* 本地证据条：浅蓝。与主分数条（深蓝）同一色相、不同明度，
+/* 本地证据条：浅绿。与主分数条（深绿）同一色相、不同明度，
    既表明「这是同一套数据的另一维」，又不会让人误读成第二条分数。
    0 条时走 muted 灰蓝，表示没有数据而不是「数值很小」。 */
 .viz__fill--local{background:var(--a-light)}
@@ -792,7 +800,7 @@ font-size:11px;color:var(--muted);flex-wrap:wrap}
   .rs__buddy .radar{width:130px;height:130px}
   .rs__buddy img{width:62px;height:62px}
   .rs__title{font-size:24px}
-  .dim{grid-template-columns:1fr 66px 26px 58px}
+  .dim{grid-template-columns:minmax(0,1fr) 66px 3.5em 58px}
   .dim__calc{font-size:10px}
   .score__body{grid-template-columns:1fr;gap:14px}
   .score__ring{width:82px;height:82px}

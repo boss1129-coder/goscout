@@ -1,0 +1,175 @@
+/**
+ * 全局状态机 idle → running → done | failed
+ *
+ * 两条硬规则：
+ *  1. 角标由 result.data_source 三态决定，不看 data_mode，也不看环境变量：
+ *     live_official_search → 无角标 / cached_snapshot → 「快照数据」+ 采集日期 /
+ *     builtin_mock → 「示例数据」。cached_snapshot 尤其不能漏，否则等于把
+ *     离线快照当实时结果演示（v1.3 验收项）。
+ *  2. 只有 outcome.kind === 'report' 才允许渲染 C/D 页面。
+ *     进行中态的 recommendation 是占位值（confidence: '低'、country: ''），
+ *     一旦提前渲染就会显示一个空推荐，属于把未完成结果当结论展示。
+ */
+import { STAGE_ORDER } from '../copy/index.js';
+const initialState = () => ({
+    phase: 'idle',
+    badge: { kind: 'none' },
+    warnings: [],
+    isSampleFallback: false,
+});
+function toProgress(status) {
+    const total = status.total_steps || STAGE_ORDER.length;
+    const step = Math.min(Math.max(status.step, 1), total);
+    return {
+        stage: status.stage,
+        step,
+        totalSteps: total,
+        detail: (status.detail ?? '').trim(),
+        percent: Math.round((step / total) * 100),
+    };
+}
+export function createStore(source) {
+    let state = initialState();
+    const listeners = new Set();
+    let unsubscribe;
+    const emit = () => {
+        const snapshot = state;
+        listeners.forEach((l) => l(snapshot));
+    };
+    const patch = (next) => {
+        state = { ...state, ...next };
+        emit();
+    };
+    /** 把一次 outcome 落到状态上。导出以便单测直接驱动，不必起轮询。 */
+    function applyOutcome(outcome, jobId) {
+        const warnings = [...state.warnings, ...outcome.warnings];
+        switch (outcome.kind) {
+            case 'progress':
+                patch({
+                    phase: 'running',
+                    jobId,
+                    progress: toProgress(outcome.status),
+                    product: outcome.product,
+                    badge: outcome.badge,
+                    warnings,
+                });
+                return;
+            case 'report':
+                patch({
+                    phase: 'done',
+                    jobId,
+                    report: outcome.data,
+                    product: outcome.data.product,
+                    progress: toProgress(outcome.data.status),
+                    badge: outcome.data.badge,
+                    isSampleFallback: false,
+                    warnings,
+                });
+                return;
+            case 'failed':
+                patch({
+                    phase: 'failed',
+                    jobId,
+                    progress: toProgress(outcome.status),
+                    badge: outcome.badge,
+                    error: { code: outcome.errorCode, backendMessage: outcome.status.message },
+                    warnings,
+                });
+                return;
+            case 'invalid':
+                // 契约不符：按文案包显示「结果格式异常，已拦截…」，不渲染任何业务内容。
+                if (typeof console !== 'undefined') {
+                    console.warn('[GoScout] 结果未通过契约校验，已拦截', outcome.errors);
+                }
+                patch({
+                    phase: 'failed',
+                    jobId,
+                    error: { code: 'SCHEMA_INVALID' },
+                    warnings: [...warnings, ...outcome.errors],
+                });
+                return;
+        }
+    }
+    /** 订阅某次任务的结果流；settled 后自动退订。 */
+    function attach(jobId) {
+        unsubscribe = source.subscribe(jobId, (snap) => {
+            applyOutcome(snap.outcome, snap.jobId);
+            if (snap.settled) {
+                unsubscribe?.();
+                unsubscribe = undefined;
+            }
+        });
+    }
+    return {
+        getState: () => state,
+        subscribe(listener) {
+            listeners.add(listener);
+            listener(state);
+            return () => listeners.delete(listener);
+        },
+        /** A 首页「开始侦察」：一次操作即启动，不需要二次确认。 */
+        async start(input) {
+            unsubscribe?.();
+            state = { ...initialState(), phase: 'running', input };
+            emit();
+            let jobId;
+            try {
+                jobId = await source.start(input);
+            }
+            catch {
+                patch({ phase: 'failed', error: { code: 'SEARCH_UNAVAILABLE' } });
+                return;
+            }
+            patch({ jobId });
+            attach(jobId);
+        },
+        /**
+         * 恢复一次仍在进行的任务（页面误刷新后用）。
+         * 只恢复进度与结果，不重新发起检索，避免重复消耗额度。
+         */
+        resume(jobId, input) {
+            unsubscribe?.();
+            state = { ...initialState(), phase: 'running', input, jobId };
+            emit();
+            attach(jobId);
+        },
+        /** 错误态「重试」：沿用同一份输入重新发起，不要求用户重填表单。 */
+        async retry() {
+            const input = state.input;
+            if (!input)
+                return;
+            await this.start(input);
+        },
+        /** 错误态「查看示例报告」：展示降级示例，必须保留示例角标。 */
+        async viewSample() {
+            const outcome = await source.loadSample();
+            if (outcome.kind !== 'report') {
+                patch({ phase: 'failed', error: { code: 'SCHEMA_INVALID' } });
+                return;
+            }
+            patch({
+                phase: 'done',
+                report: outcome.data,
+                product: outcome.data.product,
+                badge: outcome.data.badge,
+                isSampleFallback: true,
+                error: undefined,
+                warnings: [...state.warnings, ...outcome.warnings],
+            });
+        },
+        /** 「重新开始」：回首页，清空状态。 */
+        reset() {
+            unsubscribe?.();
+            unsubscribe = undefined;
+            state = initialState();
+            emit();
+        },
+        /** 单测直接驱动用。 */
+        applyOutcome,
+        dispose() {
+            unsubscribe?.();
+            unsubscribe = undefined;
+            listeners.clear();
+        },
+    };
+}

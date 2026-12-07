@@ -64,17 +64,21 @@ function renderRecommendation(view) {
     const rec = view.recommendation;
     const target = view.markets.find((m) => m.country === rec.country || m.country_zh === rec.country);
     const zh = target?.country_zh ?? rec.country;
+    const lead = rec.decision === 'near_tie' ? '候选接近，暂不单推' : rec.decision === 'insufficient' ? '证据不足，暂缓推荐' : zh;
+    const scope = rec.selection_mode === 'default' ? '默认对比：美国、德国、日本'
+        : rec.selection_mode === 'automatic' ? '按产品筛选候选' : '团队指定市场';
     return `
     <section class="rec" id="rec">
       <div class="rec__head">
-        <h2>${esc(REPORT.recommendTitle)}</h2>
+        <h2>${esc(rec.decision ? (rec.decision === 'clear' ? '优先验证市场' : '本轮比较结论') : REPORT.recommendTitle)}</h2>
         <span class="rec__buddy" role="img" aria-label="刘看山侦察搭档"></span>
       </div>
-      <p class="rec__country">${esc(zh)}</p>
+      <p class="rec__country">${esc(lead)}</p>
       <p class="rec__reason"><span class="label">${esc(REPORT.reasonPrefix)}</span>${esc(rec.reason)}</p>
       <p class="rec__meta">
-        <span class="chip">${esc(REPORT.confidenceLabel(rec.confidence))}</span>
-        ${target ? `<span class="chip">${esc(REPORT.evidenceStrengthLabel(target.evidence_strength))}</span>` : ''}
+        ${!rec.selection_mode ? `<span class="chip">${esc(REPORT.confidenceLabel(rec.confidence))}</span>` : ''}
+        ${target && !rec.selection_mode ? `<span class="chip">${esc(REPORT.evidenceStrengthLabel(target.evidence_strength))}</span>` : ''}
+        ${rec.selection_mode ? `<span class="chip">${esc(scope)}</span>` : ''}
       </p>
     </section>`;
 }
@@ -87,22 +91,34 @@ function renderRecommendation(view) {
  * 但把「权重 × 等级 → 加权贡献」的算式摊开给评委看，
  * 让 6a+5b+4c+3d+2e 可以拿计算器逐格复算，是本产品的可信度设计。
  */
-function renderScore(m) {
+function adjustedScore(market) {
+    if (market.tie_break_tenths === undefined)
+        return String(market.score);
+    return (market.score + market.tie_break_tenths / 10).toFixed(1);
+}
+function adjustmentLabel(market) {
+    const points = (market.tie_break_tenths ?? 0) / 10;
+    return '基础分 ' + market.score + ' · 同分复评 ' + (points >= 0 ? '+' : '') + points.toFixed(1);
+}
+function renderScore(m, marketIdx) {
     // 加权系数：30/25/20/15/10 权重 × 5 级满分 = 6/5/4/3/2，
     // 与后端整数公式 6a+5b+4c+3d+2e 完全一致；这里只展示，不参与计算。
     const factors = [6, 5, 4, 3, 2];
     const dims = SCORE_DIMENSIONS.map((d, i) => {
         const level = m.score_breakdown[d.key];
         const factor = factors[i] ?? 0;
+        const unknown = m.score_unknown?.includes(d.key);
+        const basis = m.score_evidence?.[d.key];
+        const references = basis?.evidence_index.map(index => `<a class="fact__ref" href="#${evidenceId(marketIdx, index)}" aria-label="跳转到来源 ${index + 1}">[${index + 1}]</a>`).join(' ') ?? '';
         return `
       <li class="dim">
-        <span class="dim__label">${esc(d.label)} <span class="dim__weight">${esc(d.weight)}</span></span>
-        <span class="dim__level" aria-label="${esc(`${d.label} ${level} 级，满分 5 级`)}">
+        <span class="dim__label">${esc(d.label)} <span class="dim__weight">${esc(d.weight)}</span>${basis ? `<br><small>${esc(basis.reason)} ${references}</small>` : ''}</span>
+        <span class="dim__level" aria-label="${esc(`${d.label} ${unknown ? level + ' 级初筛估分，待补证' : `${level} 级，满分 5 级`}`)}">
           ${[1, 2, 3, 4, 5]
-            .map((j) => `<i class="${j <= level ? 'on' : ''}"></i>`)
+            .map((j) => `<i class="${!unknown && j <= level ? 'on' : ''}"></i>`)
             .join('')}
         </span>
-        <span class="dim__num">${level}</span>
+        <span class="dim__num">${unknown ? level + '（估）' : level}</span>
         <span class="dim__calc" aria-hidden="true">${factor}×${level}=${factor * level}</span>
       </li>`;
     }).join('');
@@ -110,22 +126,24 @@ function renderScore(m) {
     <div class="score">
       <div class="score__head">
         <span class="score__name">${esc(REPORT.scoreName)}</span>
-        <span class="score__hint">五维 × 权重，可逐格复算</span>
+        <span class="score__hint">${m.score_unknown?.length ? '标为初筛估分的维度计入总分，来源覆盖另计' : '五维 × 权重，可逐格复算'}</span>
       </div>
       <div class="score__body">
         <div class="score__ring-wrap">
-          <span class="score__ring" style="--v:${m.score}" role="img"
-                aria-label="${esc(`${REPORT.scoreName} ${m.score} 分，满分 100`)}">
-            <span class="score__value">${m.score}</span>
+          <span class="score__ring" style="--v:${adjustedScore(m)}" role="img"
+                aria-label="${esc(`${REPORT.scoreName} ${adjustedScore(m)} 分，满分 100`)}">
+            <span class="score__value">${adjustedScore(m)}</span>
           </span>
           <span class="score__unit">/ 100</span>
         </div>
         <ul class="dims">${dims}</ul>
       </div>
+      ${m.tie_break_tenths !== undefined ? `<p class="hint">${esc(adjustmentLabel(m))}</p>` : ''}
       <details class="score__note" open>
         <summary>${esc(REPORT.scoreName)}的算法与边界</summary>
         <p>${esc(REPORT.scoreNote)}</p>
-        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（逐项相加即得左侧数字）</p>
+${m.evidence_rule === 'scored_coverage' ? `<p>证据充分度按有效引用覆盖的评分维度、独立来源和本地证据计算。</p>` : ''}
+        <p class="score__formula">总分 = 6×需求 + 5×适配 + 4×竞争 + 3×进入 + 2×证据（五项加总为基础分）</p>
         <p class="hint">${esc(REPORT.competitionNote)}</p>
       </details>
     </div>`;
@@ -305,7 +323,8 @@ export function renderMarket(m, idx) {
         <span class="chip">${esc(REPORT.evidenceStrengthLabel(m.evidence_strength))}</span>
       </header>
 
-      ${renderScore(m)}
+      ${m.selection_reason ? `<p>${esc(m.selection_reason)}</p>` : ''}
+      ${renderScore(m, idx)}
       ${renderCoverage(m, idx, m.showInsufficientHint)}
 
       ${m.product_fit ? `<p class="market__fit"><span class="label">产品适配：</span>${esc(m.product_fit)}</p>` : ''}
@@ -386,7 +405,7 @@ export function renderActionPlan(view) {
       ${localized}
       <div class="plan__actions">
         <button type="button" data-action="copy-plan">${esc(ACTION_PLAN.copyPlan)}</button>
-        <button type="button" data-action="regenerate" title="按目标市场用模型重新生成一版文案">${esc(ACTION_PLAN.regenerateCopy)}</button>
+        ${!view.recommendation.decision || view.recommendation.decision === 'clear' ? `<button type="button" data-action="regenerate" title="按目标市场用模型重新生成一版文案">${esc(ACTION_PLAN.regenerateCopy)}</button>` : ''}
       </div>
     </section>`;
 }
@@ -410,17 +429,18 @@ function renderReportNav(view) {
 function renderComparison(view) {
     if (view.markets.length < 2)
         return '';
-    const maxScore = Math.max(...view.markets.map((m) => m.score), 1);
     const rows = view.markets
         .map((m) => {
-        const isTop = m.country === view.recommendation.country || m.country_zh === view.recommendation.country;
+        const rec = view.recommendation;
+        const isTop = (!rec.decision || rec.decision === 'clear')
+            && (m.country === rec.country || m.country_zh === rec.country);
         const local = m.evidence_coverage?.local_sources ?? 0;
         const name = m.country_zh ?? m.country;
         return `
         <div class="viz__row${isTop ? ' viz__row--best' : ''}">
           <span class="viz__label" title="${esc(name)}">${esc(name)}</span>
-          <span class="viz__track"><i class="viz__fill" style="width:${Math.round((m.score / maxScore) * 100)}%"></i></span>
-          <span class="viz__num">${m.score}</span>
+          <span class="viz__track"><i class="viz__fill" style="width:${adjustedScore(m)}%"></i></span>
+          <span class="viz__num"${m.tie_break_tenths === undefined ? '' : ` title="${esc(adjustmentLabel(m))}"`}>${adjustedScore(m)}</span>
         </div>
         <div class="viz__row viz__row--sub">
           <span class="viz__label">本地证据</span>
@@ -432,13 +452,13 @@ function renderComparison(view) {
     return `
     <section class="viz" id="cmp" data-viz="comparison">
       <div class="viz__head">
-        <span class="viz__title">三市场横向对比</span>
-        <span class="viz__note">分数条按本次最高分归一化 · 数据来自本次结果</span>
+        <span class="viz__title">${view.markets.length === 2 ? '双市场' : '三市场'}横向对比</span>
+        <span class="viz__note">固定 0–100 刻度${view.markets.some(m => m.tie_break_tenths !== undefined) ? ' · 小数为同分复评调整' : ''}</span>
       </div>
       ${rows}
       <div class="viz__legend">
         <span><i style="background:var(--a)"></i>优先验证匹配分（仅用于排序）</span>
-        <span><i style="background:var(--a-light)"></i>本地来源条（1 条 = 25%，浅蓝）</span>
+        <span><i style="background:var(--a-light)"></i>本地来源条（1 条 = 25%，浅绿）</span>
         <span><i style="background:#94a8b8"></i>本地来源为 0（灰点，表示无数据）</span>
       </div>
     </section>`;

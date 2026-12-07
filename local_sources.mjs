@@ -132,8 +132,6 @@ async function kakaku(query, limit = 6) {
       title: price ? `${name}（¥${price}）` : name,
       url: m[1].startsWith('http') ? m[1] : `https://kakaku.com${m[1]}`,
       site: 'kakaku.com',
-      // 定向日本站采集，明确标本地；域名后缀判断对子域分站不适用。
-      market_scope: 'local',
       snippet: price
         ? `価格.com 商品页，标价 ¥${price}（含税参考），日本本地比价站。`
         : '価格.com 商品页，日本本地比价站。',
@@ -278,8 +276,6 @@ function offToEvidence(p, host) {
     title: String(p.product_name || '').trim() || `(未命名商品 ${p.code || ''})`,
     url: `https://${host}/product/${p.code || ''}`,
     site: host.replace(/^www\./, ''),
-    // 按目标国分站定向采集：域名后缀是 .org，靠 scopeOf() 会误判为 unknown。
-    market_scope: 'local',
     snippet: parts.join('；').slice(0, 250),
     date: '',
     // 12/06：标注来源性质。开放商品库拿到的是「同市场的快速消费品」，
@@ -290,22 +286,10 @@ function offToEvidence(p, host) {
 }
 
 /** 关键词 → 该市场是否来自中文品类名 */
-/** 耐用品提示词：命中时不做「快消品品类」猜词，避免拿咖啡豆证据冒充咖啡机证据。 */
-const DURABLE_HINTS = [
-  '咖啡机', '器具', '机器', '设备', '保温杯', '水杯', '杯子', '耳机', '音箱', '家电', '电器',
-  'maker', 'machine', 'kettle', 'blender', 'grinder', 'mug', 'bottle', 'headphone',
-];
-
 function offTags(keyword) {
-  const k = String(keyword || '').trim();
-  if (OFF_CATEGORIES[k]) return OFF_CATEGORIES[k];
-  if (k.startsWith('en:') || k.startsWith('de:')) return [k];
-  // 12/06 修复：服务端传的是产品名（如「咖啡豆」），品类表键是「咖啡」。
-  // 只在明确快消品类上做包含匹配；耐用品一律不猜，守住 coversDurables:false。
-  const low = k.toLowerCase();
-  if (DURABLE_HINTS.some((h) => low.includes(h))) return [];
-  const hit = Object.keys(OFF_CATEGORIES).find((cat) => low.includes(cat.toLowerCase()));
-  return hit ? OFF_CATEGORIES[hit] : [];
+  if (OFF_CATEGORIES[keyword]) return OFF_CATEGORIES[keyword];
+  if (keyword.startsWith('en:') || keyword.startsWith('de:')) return [keyword];
+  return [];
 }
 
 /** 某个品类是否在开放商品库覆盖范围内（用于给用户准确预期） */
@@ -453,76 +437,6 @@ export async function collectLocalSourcesVerbose(country, queries, opts = {}) {
   return { items, attempted, failed, note };
 }
 
-/* ── 官方统计（Eurostat，免 key、A 级市场基本面）─────────────────────
-   只覆盖欧盟成员国；不是商品/价格证据，只能用来说明市场基本面。
-   全部字段来自官方 API 返回值，抓不到就跳过，绝不估算或编造。 */
-const EUROSTAT_GEO = {
-  德国: 'DE', 法国: 'FR', 意大利: 'IT', 西班牙: 'ES',
-  荷兰: 'NL', 波兰: 'PL', 比利时: 'BE', 奥地利: 'AT',
-  Germany: 'DE', France: 'FR', Italy: 'IT', Spain: 'ES',
-  Netherlands: 'NL', Poland: 'PL', Belgium: 'BE', Austria: 'AT',
-};
-const EUROSTAT_LABEL = {
-  DE: '德国', FR: '法国', IT: '意大利', ES: '西班牙',
-  NL: '荷兰', PL: '波兰', BE: '比利时', AT: '奥地利',
-};
-
-const EUROSTAT_SERIES = [
-  { code: 'nama_10_pc', params: 'unit=CP_EUR_HAB&na_item=B1GQ', label: '人均 GDP（现价，欧元）', unit: '欧元/人' },
-  { code: 'demo_pjan', params: 'sex=T&age=TOTAL', label: '总人口（1 月 1 日）', unit: '人' },
-  { code: 'prc_hicp_midx', params: 'coicop=CP00&unit=I15&freq=M', label: '调和消费者物价指数 HICP（2015=100）', unit: '指数点' },
-];
-
-async function fetchEurostat(code, geo, params) {
-  const url = `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/${code}`
-    + `?format=JSON&lang=EN&geo=${geo}&${params}&lastTimePeriod=1`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctrl.signal });
-    if (!res.ok) return null;
-    const j = await res.json();
-    const vals = Object.values(j?.value || {}).filter((v) => Number.isFinite(v));
-    if (!vals.length) return null;
-    const dim = j?.dimension || {};
-    const timeLabel = Object.values(dim.time?.category?.label || {})[0]
-      || Object.keys(dim.time?.category?.index || {})[0]
-      || '';
-    return { url, value: vals[0], time: String(timeLabel), label: String(j.label || code), updated: String(j.updated || '') };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** 取某市场的 Eurostat 官方统计证据；非欧盟市场返回空数组。 */
-export async function collectOfficialStats(country) {
-  const key = String(country || '').trim();
-  const geo = EUROSTAT_GEO[key];
-  if (!geo) return [];
-  // 服务端 MARKET_TABLE 用英文名（Germany），报告文案统一回中文。
-  const label = EUROSTAT_LABEL[geo] || key;
-  const items = [];
-  for (const s of EUROSTAT_SERIES) {
-    const r = await fetchEurostat(s.code, geo, s.params);
-    if (!r) continue;
-    const num = Number(r.value).toLocaleString('en-US');
-    items.push({
-      title: `${label} ${r.time} 年${s.label}：${num} ${s.unit}`,
-      url: r.url,
-      site: 'ec.europa.eu',
-      market_scope: 'local',
-      snippet: `欧盟统计局 Eurostat 官方数据（数据集 ${s.code}，${r.label}，更新于 ${r.updated || '未标注'}）：${label} ${r.time} 年${s.label} ${num} ${s.unit}。仅作市场基本面参考，不是该产品或同类商品的价格/销量证据。`,
-      // 契约要求 YYYY-MM-DD：Eurostat 年度是「2025」、月度是「2025-12」。
-      date: /^\d{4}$/.test(r.time) ? `${r.time}-01-01`
-        : /^\d{4}-\d{2}$/.test(r.time) ? `${r.time}-01` : r.time,
-      supports: '官方统计：市场基本面，非产品/价格证据',
-    });
-  }
-  return items;
-}
-
 /** 汇率：多市场定价换算，免 key 免注册 */
 export async function exchangeRates(base = 'CNY') {
   const ctrl = new AbortController();
@@ -550,10 +464,8 @@ export function localSourceStatus() {
       kakaku: Object.keys(DIRECT_SOURCES).filter((k) => (DIRECT_SOURCES[k] || []).length > 0),
       openFoodFacts: Object.keys(OFF_HOSTS),
       exchangeRates: 'api.frankfurter.app',
-      officialStats: 'ec.europa.eu/eurostat',
     },
     openDataCategories: Object.keys(OFF_CATEGORIES),
-    officialStatsMarkets: Object.keys(EUROSTAT_GEO),
     coversDurables: false,
   };
 }

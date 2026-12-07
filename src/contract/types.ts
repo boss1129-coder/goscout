@@ -122,6 +122,7 @@ export interface Evidence {
   authority_level?: number;
   /** v1.3 新增：来源归属国。local=目标国本地站点；foreign=他国站点；unknown=聚合站/通用站。 */
   market_scope?: MarketScope;
+  publisher?: string;
   /** v1.3 新增（必填）：来源是检索得到还是人工补证。 */
   source_origin?: SourceOrigin;
 }
@@ -159,11 +160,16 @@ export interface Market {
   score: number;
   score_label?: string;
   score_breakdown: ScoreBreakdown;
+  tie_break_tenths?: number;
+  score_unknown?: ScoreDimension[];
+  score_evidence?: Partial<Record<ScoreDimension, { evidence_index: number[]; reason: string }>>;
+  selection_reason?: string;
   demand_signals?: string[];
   competition?: string;
   product_fit?: string;
   entry_risks?: string[];
   evidence_strength: EvidenceStrength;
+  evidence_rule?: 'scored_coverage';
   insufficient_evidence: boolean;
   evidence: Evidence[];
   /** v1.3 新增（必填）：覆盖度面板数据。 */
@@ -177,6 +183,8 @@ export interface Recommendation {
   country: string;
   reason: string;
   confidence: Confidence;
+  decision?: 'clear' | 'near_tie' | 'insufficient';
+  selection_mode?: 'explicit' | 'automatic' | 'default';
   not_recommended?: { country?: string; reason?: string }[];
 }
 

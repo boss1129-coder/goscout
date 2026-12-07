@@ -38,7 +38,7 @@ export const MASCOT_STILL = 'kanshan-still.png';
 let base = 'assets/kanshan/';
 /**
  * 预览脚本会把 HTML 写到 preview/ 下，相对路径要退一级。
- * 真实入口 index.html 在根目录，用默认值即可。
+ * 真实入口 app.html 在根目录，用默认值即可。
  */
 export function setMascotBase(next) {
     base = next.endsWith('/') ? next : `${next}/`;

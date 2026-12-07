@@ -7,7 +7,7 @@
 <style>
   /* 与主应用同一套视觉语言：深色侦察头 + 浅色结果区。
      这里不引 css.ts（本页是独立静态页），但变量与主站保持一致。 */
-  :root{--ink:#1b2333;--muted:#667085;--line:#e5e9f0;--bg:#f6f8fc;--card:#fff;
+  :root{--ink:#101a16;--muted:#667085;--line:#e5e9f0;--bg:#f6f8fc;--card:#fff;
   --a:#2458c9;--a-deep:#1b3f94;--a-soft:#e9effb;--a-line:#c9d8f3;--warn:#8a3b12;--warn-soft:#fdf0e8;
   --night:#070c18;--night-2:#0b1426;--night-3:#101c34;
   --radar:#4aa8ff;--radar-line:rgba(74,168,255,.26);
@@ -40,11 +40,11 @@
   .wrap{max-width:900px;margin:-58px auto 0;padding:0 24px 64px;position:relative;z-index:3}
   .notice{background:var(--card);border:1px solid var(--line);border-radius:16px;
   padding:18px 20px;font-size:13px;color:#374151;margin:0 0 22px;line-height:1.75;
-  box-shadow:0 24px 60px -18px rgba(8,18,40,.28)}
+  box-shadow:0 24px 60px -18px rgba(8,32,24,.28)}
   .notice strong{display:block;margin-bottom:6px;font-size:12px;font-family:var(--mono);
   letter-spacing:.12em;text-transform:uppercase;color:var(--a)}
   .bar{display:flex;gap:10px;margin:0 0 10px;flex-wrap:wrap}
-  .bar input{flex:1;min-width:220px;font:inherit;padding:12px 15px;border:1px solid #d5d7dd;
+  .bar input{flex:1;min-width:220px;font:inherit;padding:12px 15px;border:1px solid #d5dde9;
   border-radius:10px;background:#fff;transition:border-color .16s,box-shadow .16s}
   .bar input:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px var(--a-soft)}
   .bar button,.quick button{font:inherit;font-size:14px;font-weight:700;padding:12px 24px;
@@ -87,7 +87,7 @@
 <header class="head">
   <div class="head__grid" aria-hidden="true"></div>
   <div class="head__inner">
-    <a class="back" href="index.html">← 回到 GoScout</a>
+    <a class="back" href="app.html">← 回到 GoScout</a>
     <p class="eyebrow">Live search · 现场检索</p>
     <h1>现场检索</h1>
     <p class="lead">用知乎开放平台的「全网搜索」真实检索，结果实时返回、每条可点开原文。</p>
@@ -216,11 +216,11 @@ document.querySelectorAll('.quick button').forEach((b) => {
   });
 });
 
-// 站内链接（返回首页 / 离线调用记录）也要带上 sharecode，防止「链接不完整」。
-(function () {
+// 站内链接（返回首页 / 离线调用记录）也要带上 sharecode。
+(function(){
   var q = location.search || '';
   if (!q || q.length < 2) return;
-  Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function (a) {
+  Array.prototype.forEach.call(document.querySelectorAll('a[href]'), function(a){
     var href = a.getAttribute('href') || '';
     if (!href || /^(https?:|mailto:|#)/i.test(href)) return;
     var hashAt = href.indexOf('#');

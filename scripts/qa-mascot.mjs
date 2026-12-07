@@ -119,10 +119,24 @@ const page = await ctx.newPage();
 const requested = [];
 page.on('request', (r) => requested.push(r.url()));
 
+/**
+ * 等吉祥物的图真正解码完成再断言。
+ * 动图单张约 1MB，固定 waitForTimeout 在慢盘/冷启动时不够，会偶发「图未加载」误报。
+ * 用 waitForFunction 等 naturalWidth>0 才算加载完成，比猜时间靠谱。
+ */
+async function waitMascotLoaded(page, tries = 1) {
+  await page.waitForFunction(() => {
+    const imgs = [...document.querySelectorAll('.mascot img')];
+    if (!imgs.length) return false;
+    return imgs.every((i) => i.complete && i.naturalWidth > 0);
+  }, null, { timeout: 15000 }).catch(() => {});
+  if (tries > 0) await page.waitForTimeout(120);
+}
+
 /* A 首页 */
-await page.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+await page.goto(`${baseUrl}/app.html`, { waitUntil: 'load' });
 await page.waitForSelector('.home .mascot__anim');
-await page.waitForTimeout(400);
+await waitMascotLoaded(page);
 assertCommon('A 首页', await page.evaluate(probe), { count: 1, anims: ['greet'] });
 
 /* B 研究中 */
@@ -132,17 +146,36 @@ await page.waitForSelector('.rs');
 await page.waitForFunction(() => document.querySelector('.mascot')?.dataset.mascot === 'computer', null, {
   timeout: 15000,
 });
-await page.waitForTimeout(300);
+await waitMascotLoaded(page);
 assertCommon('B 研究中（searching）', await page.evaluate(probe), { count: 1, anims: ['computer'] });
 
 /* C 报告页 */
 await page.waitForSelector('.report', { timeout: 30000 });
 await page.waitForTimeout(400);
 const reportItems = await page.evaluate(probe);
-assertCommon('C 报告页', reportItems, { count: 1 });
+/*
+ * 报告页的形象是 CSS 背景（.rec__buddy），不是 <img>/<span class="mascot">。
+ * 这是刻意选择：报告页有 XSS 断言「渲染结果里不得出现 <img」，用 img 会与之冲突。
+ * 所以这里不套 assertCommon（它按 .mascot 元素量），单独验背景图。
+ */
+console.log('\n[C 报告页]');
+const recBuddy = await page.evaluate(() => {
+  const el = document.querySelector('.rec__buddy');
+  if (!el) return null;
+  const cs = getComputedStyle(el);
+  const b = el.getBoundingClientRect();
+  return { bg: cs.backgroundImage, w: Math.round(b.width), h: Math.round(b.height), display: cs.display };
+});
+check('报告页有推荐区形象位', recBuddy !== null);
+check('  用背景图而非 img 标签', reportItems.length === 0 && (recBuddy?.bg ?? '').includes('url('));
+check('  背景图指向看山素材', /kanshan/.test(recBuddy?.bg ?? ''));
+check('  尺寸为正方形未被压扁', recBuddy !== null && Math.abs(recBuddy.w - recBuddy.h) <= 1,
+  recBuddy ? `${recBuddy.w}x${recBuddy.h}` : '');
+const buddyUrl = (recBuddy?.bg ?? '').replace(/^url\(["']?/, '').replace(/["']?\)$/, '');
+check('  背景图能取到（非 404）', buddyUrl ? (await page.request.get(buddyUrl)).status() === 200 : false, buddyUrl);
+
 console.log('\n[C 报告页 · 体积]');
-check('报告页形象为静帧', reportItems[0].cls.includes('mascot--static'));
-check('报告页不含动图标签', reportItems[0].animVisible === null);
+check('报告页不加载 1MB 级动图', reportItems.length === 0);
 const gifsOnReport = requested.filter((u) => u.endsWith('.gif'));
 check(
   '整条链路只在流程页加载动图（报告页未新增）',
@@ -153,18 +186,18 @@ const broken = requested.length;
 check('资源请求均有响应', broken > 0);
 
 /* 失败态 */
-await page.goto(`${baseUrl}/index.html?scenario=failed_quota_exhausted`, { waitUntil: 'load' });
+await page.goto(`${baseUrl}/app.html?scenario=failed_quota_exhausted`, { waitUntil: 'load' });
 await page.click('[data-action="fill-example"]');
 await page.click('[data-action="submit"]');
 await page.waitForSelector('.failed', { timeout: 30000 });
-await page.waitForTimeout(300);
+await waitMascotLoaded(page);
 assertCommon('失败态', await page.evaluate(probe), { count: 1, anims: ['sleepy'] });
 
 /* 窄屏：360 宽度下不能把表单挤掉 */
 await page.setViewportSize({ width: 360, height: 780 });
-await page.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+await page.goto(`${baseUrl}/app.html`, { waitUntil: 'load' });
 await page.waitForSelector('.home .mascot__anim');
-await page.waitForTimeout(400);
+await waitMascotLoaded(page);
 assertCommon('A 首页 · 360 窄屏', await page.evaluate(probe), { count: 1, anims: ['greet'] });
 
 /* 降低动效偏好 */
@@ -172,7 +205,7 @@ const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 900 }, 
 const page2 = await ctx2.newPage();
 const reqs2 = [];
 page2.on('request', (r) => reqs2.push(r.url()));
-await page2.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+await page2.goto(`${baseUrl}/app.html`, { waitUntil: 'load' });
 await page2.waitForSelector('.home .mascot__still', { state: 'visible' });
 await page2.waitForTimeout(500);
 const rm = await page2.evaluate(probe);
@@ -181,8 +214,10 @@ check('动图不显示', rm[0].animVisible === false);
 check('静帧顶上来', rm[0].stillVisible === true);
 check('静帧姿态与动作对应', (await page2.getAttribute('.home .mascot__still', 'src')).includes('greet-still'));
 
-/* 404 体检：所有素材路径都要能取到 */
-const assetUrls = await page.evaluate(() => [...document.images].map((i) => i.src));
+/* 404 体检：所有素材路径都要能取到。
+   页面上有未选图的预览 <img>（src 为空），那类不是素材，跳过。 */
+const assetUrls = (await page.evaluate(() => [...document.images].map((i) => i.src)))
+  .filter((u) => /^https?:\/\//.test(u));
 console.log('\n[素材可达性]');
 for (const u of assetUrls) {
   const res = await page.request.get(u);

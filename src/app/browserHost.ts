@@ -18,11 +18,7 @@ function findActionEl(start: EventTarget | null): HTMLElement | null {
 }
 
 export function createBrowserHost(root: HTMLElement): MountHost {
-  let styleEl: HTMLStyleElement | undefined;
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-
   // 站内跳转必须带上平台 sharecode，否则网关返回「链接不完整」。
-  // 页面由 innerHTML 整块替换，所以监听 document 而不是具体链接。
   document.addEventListener('click', (ev) => {
     if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
     const target = ev.target as HTMLElement | null;
@@ -38,6 +34,19 @@ export function createBrowserHost(root: HTMLElement): MountHost {
     a.setAttribute('href', `${url.pathname}${url.search}${url.hash}`);
   }, true);
 
+  let styleEl: HTMLStyleElement | undefined;
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  root.addEventListener('change', event => {
+    const picker = event.target;
+    if (!(picker instanceof HTMLSelectElement) || !picker.matches('[data-market-picker]') || !picker.value) return;
+    const input = picker.closest('.market-combo')?.querySelector('input');
+    if (input) {
+      input.value = picker.value;
+      input.focus();
+    }
+    picker.selectedIndex = 0;
+  });
   return {
     root,
 
@@ -71,7 +80,8 @@ export function createBrowserHost(root: HTMLElement): MountHost {
         name: get('name'),
         description: get('description'),
         price: get('price'),
-        consideredMarkets: get('consideredMarkets'),
+        considered_markets: data.getAll('consideredMarkets').map(value => String(value).trim()).filter(Boolean),
+        auto_markets: data.has('auto_markets'),
       };
     },
 

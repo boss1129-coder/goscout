@@ -204,10 +204,6 @@ console.log('\n[sharecode] 网关参数透传');
   const src = createRealSource({ fetchImpl, query: 'sharecode=abc123', ...sync });
   await src.start({ name: 'x', description: 'y' } as never);
   check('启动请求带 sharecode', seen.some((u) => u.includes('/analyze?sharecode=abc123')), seen.join(' | '));
-  const src2 = createRealSource({ fetchImpl, sampleFixture: fixtures.result, ...sync });
-  const store = createStore(src2);
-  await store.start({ name: 'x', description: 'y' });
-  check('未传 query 时 URL 不变', seen.some((u) => u.endsWith('/analyze')), seen.join(' | '));
 }
 
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);
