@@ -67,19 +67,21 @@ function findAvailableSecret() {
   }
   return null;
 }
-function currentSecret() {
+// 取 key 与冷却必须绑定同一个 index；并发下不能用游标回退推测当前 key，
+// 否则一次分析里的 Promise.all 会把好 key 误冷却、坏 key 继续用。
+function pickSecret() {
   const picked = findAvailableSecret();
   if (!picked) throw new Error('ALL_KEYS_EXHAUSTED');
   secretCursor = (picked.index + 1) % SECRET_POOL.length;
-  return picked.key;
+  return picked;
 }
-function cooldownCurrentSecret(ms) {
-  const idx = (secretCursor - 1 + SECRET_POOL.length) % SECRET_POOL.length;
-  keyCooldownUntil[idx] = Date.now() + ms;
+function currentSecret() {
+  return pickSecret().key;
 }
-function rotateSecret(ms = 60_000) {
-  cooldownCurrentSecret(ms);
-  return Boolean(findAvailableSecret());
+function cooldownSecret(index, ms) {
+  if (Number.isInteger(index) && index >= 0 && index < keyCooldownUntil.length) {
+    keyCooldownUntil[index] = Date.now() + ms;
+  }
 }
 function keyAuthHeaders(key) {
   return {
@@ -353,17 +355,17 @@ async function zhihuGet(path, params, signal) {
   // 有界尝试：每个可用 key 最多一次；全部冷却立即失败。
   for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
     signal?.throwIfAborted();
-    const key = currentSecret();
-    const res = await throttle(() => fetch(url, { signal, headers: keyAuthHeaders(key) }));
+    const picked = pickSecret();
+    const res = await throttle(() => fetch(url, { signal, headers: keyAuthHeaders(picked.key) }));
     if (res.status === 429 || res.status === 401 || res.status === 403) {
-      cooldownCurrentSecret(res.status === 429 ? 60_000 : 600_000);
+      cooldownSecret(picked.index, res.status === 429 ? 60_000 : 600_000);
       lastErr = new Error(`ZHIHU_HTTP_${res.status}`);
       continue;
     }
     if (!res.ok) throw new Error(`ZHIHU_HTTP_${res.status}`);
     const raw = await res.json();
     if (raw.Code === 30001 || raw.Code === 20001) {
-      cooldownCurrentSecret(raw.Code === 30001 ? 60_000 : 600_000);
+      cooldownSecret(picked.index, raw.Code === 30001 ? 60_000 : 600_000);
       lastErr = new Error(`ZHIHU_CODE_${raw.Code}`);
       continue;
     }
@@ -437,10 +439,10 @@ async function askModel(prompt, model = 'zhida-fast-1p5', timeoutMs = 90_000) {
   try {
     let lastErr;
     for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
-      const key = currentSecret();
+      const picked = pickSecret();
       const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
         method: 'POST',
-        headers: keyAuthHeaders(key),
+        headers: keyAuthHeaders(picked.key),
         body: JSON.stringify({
           model,
           stream: false,
@@ -452,14 +454,14 @@ async function askModel(prompt, model = 'zhida-fast-1p5', timeoutMs = 90_000) {
         signal: ctrl.signal,
       }));
       if (res.status === 429 || res.status === 401 || res.status === 403) {
-        cooldownCurrentSecret(res.status === 429 ? 60_000 : 600_000);
+        cooldownSecret(picked.index, res.status === 429 ? 60_000 : 600_000);
         lastErr = new Error(`MODEL_HTTP_${res.status}`);
         continue;
       }
       if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
       const data = await res.json();
       if (data?.Code === 30001 || data?.Code === 20001) {
-        cooldownCurrentSecret(data.Code === 30001 ? 60_000 : 600_000);
+        cooldownSecret(picked.index, data.Code === 30001 ? 60_000 : 600_000);
         lastErr = new Error(`MODEL_CODE_${data.Code}`);
         continue;
       }
@@ -481,10 +483,10 @@ async function askChat(messages, system, timeoutMs = 60_000) {
   try {
     let lastErr;
     for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
-      const key = currentSecret();
+      const picked = pickSecret();
       const res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
         method: 'POST',
-        headers: keyAuthHeaders(key),
+        headers: keyAuthHeaders(picked.key),
         body: JSON.stringify({
           model: 'zhida-fast-1p5',
           stream: false,
@@ -493,14 +495,14 @@ async function askChat(messages, system, timeoutMs = 60_000) {
         signal: ctrl.signal,
       }));
       if (res.status === 429 || res.status === 401 || res.status === 403) {
-        cooldownCurrentSecret(res.status === 429 ? 60_000 : 600_000);
+        cooldownSecret(picked.index, res.status === 429 ? 60_000 : 600_000);
         lastErr = new Error(`MODEL_HTTP_${res.status}`);
         continue;
       }
       if (!res.ok) throw new Error(`MODEL_HTTP_${res.status}`);
       const data = await res.json();
       if (data?.Code === 30001 || data?.Code === 20001) {
-        cooldownCurrentSecret(data.Code === 30001 ? 60_000 : 600_000);
+        cooldownSecret(picked.index, data.Code === 30001 ? 60_000 : 600_000);
         lastErr = new Error(`MODEL_CODE_${data.Code}`);
         continue;
       }
@@ -527,10 +529,10 @@ async function askChatStream(messages, system, onDelta, timeoutMs = 60_000) {
     let lastErr;
     // 流式只在尚未推送前允许换 key，避免中途换账号造成内容拼接混乱。
     for (let attempt = 0; attempt < SECRET_POOL.length; attempt += 1) {
-      const key = currentSecret();
+      const picked = pickSecret();
       res = await throttle(() => fetch(`${BASE}/v1/chat/completions`, {
         method: 'POST',
-        headers: keyAuthHeaders(key),
+        headers: keyAuthHeaders(picked.key),
         body: JSON.stringify({
           model: 'zhida-fast-1p5',
           stream: true,
@@ -539,7 +541,7 @@ async function askChatStream(messages, system, onDelta, timeoutMs = 60_000) {
         signal: ctrl.signal,
       }));
       if (res.status === 429 || res.status === 401 || res.status === 403) {
-        cooldownCurrentSecret(res.status === 429 ? 60_000 : 600_000);
+        cooldownSecret(picked.index, res.status === 429 ? 60_000 : 600_000);
         lastErr = new Error(`MODEL_HTTP_${res.status}`);
         continue;
       }
@@ -1061,7 +1063,7 @@ ${QUERY_INTENTS.en.map((x) => `- ${base} {市场} ${x}`).join('\n')}
 {"queries":["完整的英文检索词1","完整的英文检索词2","完整的英文检索词3"],"reason":"一句话说明你为什么选这些角度"}`;
 
   try {
-    const text = await askModel(prompt, 'zhida-fast-1p5', 40_000);
+    const text = await askModel(prompt, 'zhida-fast-1p5', 24_000);
     const parsed = parseJsonLoose(text) || {};
     const raw = Array.isArray(parsed.queries) ? parsed.queries : [];
     const coreWord = String(base).toLowerCase().split(/\s+/).slice(0, 2).join(' ');
@@ -1418,7 +1420,7 @@ function progressPayload(product, job) {
 
 function failurePayload(product, job) {
   const timeout = /abort|timeout/i.test(job.error || '');
-  const exhausted = /ALL_KEYS_EXHAUSTED|MODEL_HTTP_429|ZHIHU_HTTP_429|ZHIHU_CODE_30001|ZHIHU_CODE_20001/.test(job.error || '');
+  const exhausted = /ALL_KEYS_EXHAUSTED|MODEL_HTTP_429|ZHIHU_HTTP_429|ZHIHU_CODE_30001|ZHIHU_CODE_20001|MODEL_CODE_30001|MODEL_CODE_20001/.test(job.error || '');
   const limited = /30001/.test(job.error || '');
   const code = timeout ? 'MODEL_TIMEOUT' : limited ? 'RATE_LIMITED' : 'SEARCH_UNAVAILABLE';
   return {

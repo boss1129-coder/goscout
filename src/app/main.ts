@@ -159,10 +159,21 @@ export async function boot(): Promise<void> {
   }
 }
 
+/** 启动链路任何异常都必须解锁滚动，否则用户会遇到「页面划不动」的死局。 */
+function unlockBootOnError(err: unknown): void {
+  console.error('[boot] failed', err);
+  document.body.classList.remove('boot-lock');
+  document.body.classList.add('boot-done');
+  const bootEl = document.getElementById('boot');
+  if (bootEl) {
+    bootEl.textContent = '启动失败，请刷新页面重试';
+  }
+}
+
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => void boot());
+    document.addEventListener('DOMContentLoaded', () => void boot().catch(unlockBootOnError));
   } else {
-    void boot();
+    void boot().catch(unlockBootOnError);
   }
 }

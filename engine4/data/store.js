@@ -17,7 +17,7 @@ const initialState = () => ({
     warnings: [],
     isSampleFallback: false,
 });
-function toProgress(status) {
+function toProgress(status, aiQueries) {
     const total = status.total_steps || STAGE_ORDER.length;
     const step = Math.min(Math.max(status.step, 1), total);
     return {
@@ -25,6 +25,7 @@ function toProgress(status) {
         step,
         totalSteps: total,
         detail: (status.detail ?? '').trim(),
+        aiQueries: aiQueries && aiQueries.length ? aiQueries : undefined,
         percent: Math.round((step / total) * 100),
     };
 }
@@ -41,14 +42,14 @@ export function createStore(source) {
         emit();
     };
     /** 把一次 outcome 落到状态上。导出以便单测直接驱动，不必起轮询。 */
-    function applyOutcome(outcome, jobId) {
+    function applyOutcome(outcome, jobId, aiQueries) {
         const warnings = [...state.warnings, ...outcome.warnings];
         switch (outcome.kind) {
             case 'progress':
                 patch({
                     phase: 'running',
                     jobId,
-                    progress: toProgress(outcome.status),
+                    progress: toProgress(outcome.status, aiQueries),
                     product: outcome.product,
                     badge: outcome.badge,
                     warnings,
@@ -60,7 +61,7 @@ export function createStore(source) {
                     jobId,
                     report: outcome.data,
                     product: outcome.data.product,
-                    progress: toProgress(outcome.data.status),
+                    progress: toProgress(outcome.data.status, aiQueries),
                     badge: outcome.data.badge,
                     isSampleFallback: false,
                     warnings,
@@ -70,7 +71,7 @@ export function createStore(source) {
                 patch({
                     phase: 'failed',
                     jobId,
-                    progress: toProgress(outcome.status),
+                    progress: toProgress(outcome.status, aiQueries),
                     badge: outcome.badge,
                     error: { code: outcome.errorCode, backendMessage: outcome.status.message },
                     warnings,
@@ -93,7 +94,7 @@ export function createStore(source) {
     /** 订阅某次任务的结果流；settled 后自动退订。 */
     function attach(jobId) {
         unsubscribe = source.subscribe(jobId, (snap) => {
-            applyOutcome(snap.outcome, snap.jobId);
+            applyOutcome(snap.outcome, snap.jobId, snap.aiQueries);
             if (snap.settled) {
                 unsubscribe?.();
                 unsubscribe = undefined;

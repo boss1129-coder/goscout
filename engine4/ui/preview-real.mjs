@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { validateResult } from '../contract/validateResult.js';
 import { renderReport } from './report.js';
 import { CSS } from './css.js';
+import { finalizePreviewHtml } from './previewLinks.mjs';
 // 真实结果已复制进包内，解压即可跑，不依赖包外路径。
 const ROOT = new URL('../../src/fixtures/real/', import.meta.url);
 const FILES = [
@@ -34,13 +35,13 @@ for (const f of FILES) {
       ${renderReport(out.data)}
     </section>`);
 }
-writeFileSync(new URL('../../preview/real.html', import.meta.url), `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+writeFileSync(new URL('../../preview/real.html', import.meta.url), finalizePreviewHtml(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GoScout 真实结果渲染</title><style>${CSS}</style>
 <style>.page-label{padding-top:28px;border-top:2px solid #c9d2da;margin-top:0;font-weight:600}
 section[data-file]{padding-bottom:16px}
 :root{--bg-photo:url('../assets/earth-night.jpg');--bg-routes:url('../assets/recon-routes.svg')}</style></head>
 <body>${blocks.join('')}
-<script src="../assets/detail-dialog.js"></script></body></html>`);
+<script src="../assets/detail-dialog.js"></script></body></html>`));
 console.log(summary.join('\n\n'));
 console.log('\n已生成 preview/real.html');

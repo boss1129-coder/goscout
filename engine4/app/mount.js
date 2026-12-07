@@ -10,6 +10,7 @@
  *  - 不做校验（validateHome）、不做渲染（pages.ts / report.ts）、不碰契约
  *  - 不在这里判断角标：store.badge 已由契约层算好
  */
+import { validateResult } from '../contract/validateResult.js';
 import { ACTION_PLAN, COVERAGE, GLOBAL } from '../copy/index.js';
 import { esc, renderReport } from '../ui/report.js';
 import { renderFailed, renderHome, renderResearching, renderResearchingBody, renderResearchingMascot, validateHome, } from '../ui/pages.js';
@@ -124,7 +125,7 @@ export function mount(host, store) {
                  * 增量更新不可用时（Node 替身、局部节点缺失）回落到整页渲染，行为不变。
                  */
                 if (researchingMounted) {
-                    const wroteBody = host.writePanel?.('[data-rs-body]', renderResearchingBody(status, detail));
+                    const wroteBody = host.writePanel?.('[data-rs-body]', renderResearchingBody(status, detail, state.progress?.aiQueries));
                     if (wroteBody) {
                         host.writePanel?.('[data-rs-mascot]', renderResearchingMascot(status));
                         return;
@@ -133,7 +134,7 @@ export function mount(host, store) {
                     researchingMounted = false;
                 }
                 // 首帧：整页渲染并直接带上 detail，避免多一次无谓的重写。
-                host.root.innerHTML = renderResearching(status, detail);
+                host.root.innerHTML = renderResearching(status, detail, state.progress?.aiQueries);
                 researchingMounted = Boolean(host.writePanel);
                 return;
             }
@@ -168,6 +169,7 @@ export function mount(host, store) {
             price: (raw.price ?? '').trim() || undefined,
             considered_markets: raw.considered_markets ?? parseMarkets(raw.consideredMarkets),
             ...(raw.auto_markets ? { auto_markets: true } : {}),
+            ...(raw.quick_mode ? { quick_mode: true } : {}),
         };
         const errors = validateHome(product);
         // 重建表单态时保留识图补充信息，否则 image_supplement 会在提交前被丢掉。
@@ -372,70 +374,54 @@ export function mount(host, store) {
             host.toast?.('重新生成失败，请稍后重试');
         }
     };
-    /** 检索结果里的 URL 属不可信输入：只放行 http/https，杜绝 javascript: / data:。 */
-    const safeHref = (u) => (/^https?:\/\//i.test(u) ? esc(u) : '#');
-    /** 同一市场同时只跑一次，避免连点重复消耗检索额度。 */
-    const probeBusy = new Set();
-    const probeHtml = (body) => {
-        const items = (body.items ?? []).filter((x) => x.url && x.title);
-        if (!items.length)
-            return `<p class="probe__state">${esc(COVERAGE.probeEmpty)}</p>`;
-        const qn = (body.queries ?? []).length;
-        const rows = items
-            .map((x) => {
-            const tag = x.scope === 'local' ? `<span class="probe__tag">${esc(COVERAGE.probeScopeTag)}</span>` : '';
-            const snip = x.snippet ? ` · ${esc(x.snippet.slice(0, 90))}` : '';
-            return `<li class="probe__item">
-          <a href="${safeHref(String(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>${tag}
-          <span class="probe__site">${esc(x.site ?? '')} · ${esc(x.grade ?? '')} 级${snip}</span>
-        </li>`;
-        })
-            .join('');
-        return `<p class="probe__ok">${esc(COVERAGE.probeDone(items.length))}</p>
-      <p class="probe__meta">${esc(COVERAGE.probeQueryCount(qn))}　候选 ${esc(body.scanned ?? items.length)} 条${body.note ? ' · ' + esc(body.note) : ''}</p>
-      <ul class="probe__list">${rows}</ul>`;
-    };
-    /**
-     * 只做一次轻量定向检索，不调用模型、不改写已生成的报告。
-     * 结果局部回填到该市场覆盖度面板的 slot，页面其余部分保持不动。
-     */
-    const localRecheck = async (ev) => {
+    /* ------------------------------ 现场重查本地来源 ------------------------------ */
+    let supplementing = false;
+    const supplementMarket = async (ev) => {
         const idx = String(ev.dataset?.idx ?? '');
         const country = String(ev.dataset?.country ?? '');
-        if (!idx || !country || !lastReport)
+        const { jobId, report } = store.getState();
+        if (!idx || !country || !jobId || report?.data_source !== 'live_official_search' || supplementing)
             return;
-        if (typeof document === 'undefined' || !document.body.dataset.source?.startsWith('real')) {
-            host.toast?.(COVERAGE.probeSampleMode);
-            return;
-        }
-        if (probeBusy.has(idx))
-            return;
-        probeBusy.add(idx);
-        const slot = `.cov__probe-slot[data-probe-slot="${idx}"]`;
-        host.writePanel?.(slot, `<p class="probe__state">${esc(COVERAGE.probeRunning)}</p>`);
+        supplementing = true;
+        const slot = '.cov__probe-slot[data-probe-slot="' + idx + '"]';
+        const message = (text) => host.writePanel?.(slot, '<p class="probe__state">' + esc(text) + '</p>');
+        message(COVERAGE.probeRunning);
         try {
-            const res = await fetch(host.apiUrl?.('/api/local-probe') ?? '/api/local-probe', {
+            const path = '/api/analyze/' + encodeURIComponent(jobId) + '/supplement';
+            const res = await fetch(host.apiUrl?.(path) ?? path, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    country,
-                    name: lastReport.product.name,
-                    description: lastReport.product.description,
-                    price: lastReport.product.price ?? '',
-                }),
+                body: JSON.stringify({ country }),
             });
+            if (store.getState().report !== report)
+                return;
+            if (res.status === 404) {
+                message(COVERAGE.probeExpired);
+                return;
+            }
             if (!res.ok)
-                throw new Error(`HTTP_${res.status}`);
-            const body = (await res.json());
+                throw new Error('SUPPLEMENT_FAILED');
+            const body = await res.json();
+            if (store.getState().report !== report)
+                return;
             if (!body.ok)
-                throw new Error('PROBE_FAILED');
-            host.writePanel?.(slot, probeHtml(body));
+                throw new Error('SUPPLEMENT_FAILED');
+            if (!body.updated) {
+                message(COVERAGE.probeEmpty);
+                return;
+            }
+            const outcome = validateResult(body.report);
+            if (outcome.kind !== 'report' || outcome.data.job_id !== jobId)
+                throw new Error('SUPPLEMENT_RESULT_INVALID');
+            store.applyOutcome(outcome, jobId);
+            host.toast?.(COVERAGE.probeDone);
         }
         catch {
-            host.writePanel?.(slot, `<p class="probe__state">${esc(COVERAGE.probeFailed)}</p>`);
+            if (store.getState().report === report)
+                message(COVERAGE.probeFailed);
         }
         finally {
-            probeBusy.delete(idx);
+            supplementing = false;
         }
     };
     const dispatch = (ev) => {
@@ -499,8 +485,8 @@ export function mount(host, store) {
             case 'regenerate':
                 void regenerateCopy();
                 return;
-            case 'local-recheck':
-                void localRecheck(ev);
+            case 'supplement-evidence':
+                void supplementMarket(ev);
                 return;
             default:
                 return;
