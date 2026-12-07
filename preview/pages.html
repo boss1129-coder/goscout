@@ -1108,8 +1108,8 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         <div class="home__trust"><span>每条结论可点回原文</span><span>事实 / 推断 / 待验证分区</span></div>
 
         <section class="home__cases">
-          <p class="home__live-link"><span>想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
-            <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
+          <p class="home__live-link"><span>想亲手试一次真实检索？<a href="../live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
+            <span class="home__live-sub">也可以先看<a href="api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
           </p>
         </section>
       </div>
@@ -1237,8 +1237,8 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
         <div class="home__trust"><span>每条结论可点回原文</span><span>事实 / 推断 / 待验证分区</span></div>
 
         <section class="home__cases">
-          <p class="home__live-link"><span>想亲手试一次真实检索？<a href="live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
-            <span class="home__live-sub">也可以先看<a href="preview/api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
+          <p class="home__live-link"><span>想亲手试一次真实检索？<a href="../live-search.html">打开现场检索（调知乎全网搜索，结果实时返回）</a></span>
+            <span class="home__live-sub">也可以先看<a href="api-evidence.html" target="_blank" rel="noopener noreferrer">离线调用记录</a></span>
           </p>
         </section>
       </div>
@@ -1525,7 +1525,7 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
           <div><dt>数据来源</dt><dd>示例数据</dd></div>
         </dl>
       </header>
-      <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a><a class="report__nav-chat" href="chat.html" data-action="open-chat" title="向 AI 追问这份报告">◆ 向 AI 追问</a></nav>
+      <nav class="report__nav" aria-label="报告章节"><a href="#rec">推荐结论</a><a href="#cmp">三市场对比</a><a href="#m-0">美国</a><a href="#m-1">德国</a><a href="#m-2">日本</a><a href="#plan">7 日计划</a><a class="report__nav-chat" href="../chat.html" data-action="open-chat" title="向 AI 追问这份报告">◆ 向 AI 追问</a></nav>
       
     <section class="rec" id="rec">
       <div class="rec__head">
@@ -2213,9 +2213,10 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       </div>
     </section>
       <div class="report__tools report__tools--end">
-        <a class="btn btn--chat" href="chat.html" data-action="open-chat">◆ 带着这份报告去问 AI</a>
+        <a class="btn btn--chat" href="../chat.html" data-action="open-chat">◆ 带着这份报告去问 AI</a>
         <button type="button" class="btn--ghost" data-action="print-report">保存为 PDF</button>
-        <span class="muted">点击后在打印窗口选择「另存为 PDF」</span>
+        <button type="button" class="btn--ghost" data-action="copy-zhihu">生成知乎草稿</button>
+        <span class="muted">打印可另存 PDF；草稿可直接粘贴到知乎回答/文章</span>
       </div>
       <footer class="report__foot"><p>本报告为基于公开资料的初步筛选，不构成法律、税务或合规结论；关税、认证与进口要求请以目标国官方来源为准。</p></footer>
     </main>
@@ -2315,4 +2316,24 @@ section[data-page] .home,section[data-page] .rs,section[data-page] .failed,secti
       <div class="failed__actions"><button type="button" data-action="error-retry" data-error-action="retry">重试</button><button type="button" data-action="error-viewSample" data-error-action="viewSample">查看示例报告</button></div>
     </main>
   </section>
-<script src="../assets/detail-dialog.js"></script></body></html>
+<script src="../assets/detail-dialog.js"></script><script>
+(function(){
+  var sc = new URLSearchParams(location.search || '').get('sharecode');
+  if (!sc) return;
+  function patch(a){
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (!href || href.charAt(0) === '#' || /^(https?:|mailto:|tel:)/i.test(href)) return;
+    var url = new URL(a.href, location.href);
+    if (url.origin !== location.origin) return;
+    url.searchParams.set('sharecode', sc);
+    a.setAttribute('href', url.pathname + url.search + url.hash);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('a[href]'), patch);
+  document.addEventListener('click', function (ev) {
+    var el = ev.target;
+    patch(el && el.closest ? el.closest('a[href]') : null);
+  }, true);
+})();
+</script>
+</body></html>

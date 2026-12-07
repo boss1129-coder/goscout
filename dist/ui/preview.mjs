@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { validateResult } from '../contract/validateResult.js';
 import { renderReport } from './report.js';
 import { CSS } from './css.js';
+import { finalizePreviewHtml } from './previewLinks.mjs';
 const FIX = new URL('../../src/fixtures/', import.meta.url);
 const base = JSON.parse(readFileSync(new URL('goscout_mock_result.json', FIX), 'utf8'));
 const cases = [];
@@ -28,10 +29,10 @@ const parts = cases.map(([name, payload]) => {
         throw new Error(`${name} 未通过校验: ${out.kind}`);
     return `<section data-case="${name}"><p class="muted" style="padding-top:24px">◤ ${name}</p>${renderReport(out.data)}</section>`;
 });
-writeFileSync(new URL('../../preview/report.html', import.meta.url), `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+writeFileSync(new URL('../../preview/report.html', import.meta.url), finalizePreviewHtml(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GoScout 报告页预览</title><style>${CSS}</style>
 <style>:root{--bg-photo:url('../assets/earth-night.jpg');--bg-routes:url('../assets/recon-routes.svg')}</style></head>
 <body>${parts.join('\n<hr>')}
-<script src="../assets/detail-dialog.js"></script></body></html>`, 'utf8');
+<script src="../assets/detail-dialog.js"></script></body></html>`), 'utf8');
 console.log('已生成 preview/report.html');
