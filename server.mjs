@@ -985,6 +985,7 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.pdf': 'application/pdf',
+  '.mp4': 'video/mp4',
   '.md': 'text/markdown; charset=utf-8',
 };
 
@@ -1009,6 +1010,7 @@ async function serveStatic(pathname, req, res) {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': code.has(ext) ? 'no-store, max-age=0' : 'public, max-age=86400',
       ETag: etag,
+      'Accept-Ranges': 'bytes',
     };
     if (code.has(ext)) {
       headers.Pragma = 'no-cache';
@@ -1020,11 +1022,26 @@ async function serveStatic(pathname, req, res) {
       return;
     }
     let buf = await readFile(file);
+    // 视频需要支持 Range，否则浏览器无法拖动进度条。
+    const range = String(req.headers.range || '');
+    if (range.startsWith('bytes=')) {
+      const parts = range.slice(6).split('-');
+      const start = Math.max(0, Number.parseInt(parts[0] || '0', 10) || 0);
+      const end = parts[1] ? Math.min(info.size - 1, Number.parseInt(parts[1], 10)) : info.size - 1;
+      if (start <= end) {
+        headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
+        headers['Content-Length'] = String(end - start + 1);
+        res.writeHead(206, headers);
+        res.end(buf.subarray(start, end + 1));
+        return;
+      }
+    }
     if (TEXT_EXT.has(ext) && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) {
       buf = gzipSync(buf);
       headers['Content-Encoding'] = 'gzip';
       headers['Vary'] = 'Accept-Encoding';
     }
+    headers['Content-Length'] = String(buf.length);
     res.writeHead(200, headers);
     res.end(buf);
   } catch {
