@@ -13,22 +13,33 @@
      内联样式、一个 24KB 的看山 GIF、不引外部字体与框架。
      组件样式仍由 css.ts 注入，避免白屏闪动。 */
   :root {
-    color-scheme: dark;
+    /**
+     * 必须用 light：color-scheme 决定浏览器原生控件的配色。
+     * 设成 dark 会把复选框、下拉框等渲染成深色底（实测表单里的复选框变成黑块，很突兀）。
+     * 页面本身的深色背景由 body 的 background 控制，不依赖这个属性。
+     */
+    color-scheme: light;
     --night: #060b16;
     --radar: #4aa8ff;
     --ink: #eaf1ff;
     --dim: #8fa4c4;
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  /**
+   * 注意：这里绝对不能给 html/body 加 height:100% 或 overflow:hidden。
+   * 之前为了"加载时不出现滚动条"加过这两条，结果整个页面被锁死无法上下滚动
+   * （首页表单一长就滑不动，是真实 bug）。
+   * 加载层自己用 position:fixed 盖住视口就够了，不需要动页面滚动。
+   */
   body {
     margin: 0;
     background: var(--night);
     color: var(--ink);
     font: 15px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased;
-    overflow: hidden;
   }
+  /* 仅在加载层还盖着时锁滚动，加载完成后自动恢复（由 main.ts 移除 boot-done 类） */
+  body.boot-lock { overflow: hidden; }
 
   /**
    * 加载层必须是「完全不透明的全屏覆盖层」：
@@ -232,7 +243,7 @@
   }
 </style>
 </head>
-<body>
+<body class="boot-lock">
 <noscript>本工具需要启用 JavaScript 才能运行。</noscript>
 
 <div id="app"></div>

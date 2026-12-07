@@ -218,6 +218,11 @@ transition:border-color .16s,box-shadow .16s,background .16s}
   vertical-align:1px}
 .field .quick-mode__warn{margin:6px 0 0;font-size:12px;line-height:1.6;color:#8a5a00;
   background:#fffaf0;border:1px solid #f5e4bf;border-radius:6px;padding:7px 10px}
+/* 警告只在勾选时出现：用 body:has 判断勾选状态，纯 CSS 控制，不依赖 JS 重渲染。
+   同时隐藏 [hidden]，保证未勾选时完全不占位、不可被读屏读到。
+   不支持 :has 的老浏览器会一直显示这条提示 —— 属可接受的降级（宁可多提示不可少提示）。 */
+.quick-mode__warn[hidden]{display:none}
+body:not(:has(#quick-mode-box:checked)) .quick-mode__warn{display:none}
 .field input::placeholder,.field textarea::placeholder{color:#a4b0c6}
 .field input:hover,.field textarea:hover{border-color:#9fb0c6;background:#fff}
 .field input:focus,.field textarea:focus{outline:none;border-color:var(--a);background:#fff;

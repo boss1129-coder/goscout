@@ -166,7 +166,7 @@ export function renderHome(state: HomeState = { product: {}, errors: [] }): stri
             ${field(
               'quickMode',
               `<label class="quick-mode">
-                <input type="checkbox" name="quick_mode"${p.quick_mode ? ' checked' : ''}>
+                <input type="checkbox" name="quick_mode" id="quick-mode-box"${p.quick_mode ? ' checked' : ''}>
                 <span class="quick-mode__title">${esc(HOME.quickMode.label)}</span>
               </label>
               <p class="field__note">${esc(HOME.quickMode.note)}</p>

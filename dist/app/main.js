@@ -80,6 +80,8 @@ export async function boot() {
         if (!bootEl || bootHold)
             return;
         document.body.classList.add('boot-done');
+        // 解除加载期间对页面滚动的锁定，恢复正常上下滚动
+        document.body.classList.remove('boot-lock');
         const cleanup = () => bootEl.remove();
         // 与 CSS 里 .42s 的过渡时长对齐；用 transitionend 更稳，超时兜底防事件丢失
         bootEl.addEventListener('transitionend', cleanup, { once: true });

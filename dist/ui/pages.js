@@ -93,7 +93,7 @@ export function renderHome(state = { product: {}, errors: [] }) {
               <label class="market-auto"><input type="checkbox" name="auto_markets"${p.auto_markets ? ' checked' : ''}> 按产品补选市场</label>
               <p class="field__note">可输入国家或地区，例如巴西、United Arab Emirates，也可点箭头选择常用市场。最多 3 个，留空时默认比较美国、德国、日本。</p>`, '', '04')}
             ${field('quickMode', `<label class="quick-mode">
-                <input type="checkbox" name="quick_mode"${p.quick_mode ? ' checked' : ''}>
+                <input type="checkbox" name="quick_mode" id="quick-mode-box"${p.quick_mode ? ' checked' : ''}>
                 <span class="quick-mode__title">${esc(HOME.quickMode.label)}</span>
               </label>
               <p class="field__note">${esc(HOME.quickMode.note)}</p>
